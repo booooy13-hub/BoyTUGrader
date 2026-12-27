@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/browser.mjs file && node tests/browser.mjs web && node tests/browser.mjs py"
+    "test": "node tests/browser.mjs file && node tests/browser.mjs web && node tests/browser.mjs py && node tests/free.mjs"
   },
   "keywords": [],
   "author": "",

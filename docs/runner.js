@@ -126,7 +126,7 @@ const Judge = (() => {
   async function trial(problem, lang, code, input) {
     const p = await open(lang, code);
     if (p.error != null) return {status: 'ce', error: p.error, out: ''};
-    return {...await p.run(input.endsWith('\n') ? input : input + '\n', problem.time[lang]), log: p.log};
+    return {...await p.run(!input || input.endsWith('\n') ? input : input + '\n', problem.time[lang]), log: p.log};
   }
   return {prepare, grade, trial, onState: f => listeners.push(f), files: FILES};
 })();

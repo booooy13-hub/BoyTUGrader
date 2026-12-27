@@ -22,9 +22,17 @@ const HINT = {
   RecursionError: 'ฟังก์ชันเรียกตัวเองไม่สิ้นสุด', trap: 'โปรแกรมหยุดกลางคัน เช่น หารด้วยศูนย์ หรืออ้างตำแหน่งเกินขนาดของอาร์เรย์',
   exit: 'main ควรจบด้วย return 0;',
 };
+// หน้า "ลองเขียนโค้ด" ใช้ช่องเขียนโค้ดเดียวกับโจทย์ แต่ไม่มีการตรวจและไม่มีคะแนน
+const FREE = {id: '*free', samples: [], tests: [], time: {python: 5, c: 5}};
+const FREE_HINT = {
+  ValueError: 'แปลงค่าไม่ได้ ตรวจว่าช่องข้อมูลเข้ามีค่าตรงกับที่โค้ดรับทีละบรรทัด',
+  EOFError: 'โค้ดเรียก input() แต่ข้อมูลเข้าไม่พอ พิมพ์ค่าในช่องข้อมูลเข้า บรรทัดละหนึ่งค่า แล้วกดรันอีกครั้ง',
+};
 const getProblems = () => DB.user ? (DB.problems() || []).filter(p => p.published) : PROBLEMS;
-let list = getProblems(), lang = store.get('lang', 'python'), cur = list.find(p => p.id === store.get('problem')) || list[0];
+const findProblem = id => id === FREE.id ? FREE : list.find(p => p.id === id) || list[0];
+let list = getProblems(), lang = store.get('lang', 'python'), cur = findProblem(store.get('problem'));
 let best = store.get('best', {}), busy = false, stamp = '';
+const firstInput = () => cur === FREE ? store.get('stdin', '') : (cur?.samples[0] || [''])[0];
 const codeKey = () => `code:${cur.id}:${lang}`;
 
 UI.h = h;
@@ -36,10 +44,11 @@ UI.dialog = (title, text, ok, value) => new Promise(res => {
   d.showModal();
 });
 
-const editor = makeEditor($('ed'), {onChange: c => cur && store.set(codeKey(), c), onRun: () => submit()});
+const editor = makeEditor($('ed'), {onChange: c => cur && store.set(codeKey(), c), onRun: () => cur === FREE ? trial() : submit()});
 const loadCode = () => editor.load(store.get(codeKey(), START[lang]), lang);
 
 function drawList() {
+  $('free').setAttribute('aria-current', cur === FREE);
   $('list').replaceChildren(...list.map((p, i) => {
     const b = h('button', {type: 'button', onclick: () => pick(p)}, h('span', {textContent: `${i + 1}. ${p.title}`}), h('b', {textContent: best[p.id] ? best[p.id].score : ''}));
     b.setAttribute('aria-current', p === cur);
@@ -57,7 +66,14 @@ function showCurrent() {
   if (r.left < o.left || r.right > o.right) l.scrollLeft += r.left - o.left - (o.width - r.width) / 2;
 }
 function drawProblem() {
-  $('work').hidden = !cur;
+  const free = cur === FREE;
+  $('work').hidden = !cur; $('prob').hidden = $('send').hidden = free; $('freehead').hidden = !free;
+  $('practice').classList.toggle('free', free);
+  $('run').textContent = free ? 'รัน' : 'ทดลองรัน'; $('run').classList.toggle('go', free);
+  $('trylabel').textContent = free ? 'ข้อมูลเข้า' : 'ข้อมูลเข้าสำหรับทดลองรัน';
+  $('stdin').setAttribute('aria-label', $('trylabel').textContent);
+  $('stdin').placeholder = free ? 'ถ้าโค้ดรับค่า ให้พิมพ์ค่าที่นี่ บรรทัดละหนึ่งค่า' : '';
+  if (free) return;
   if (!cur) return $('prob').replaceChildren(h('h2', {textContent: 'ยังไม่มีโจทย์'}), h('p', {textContent: DB.loadError || (DB.problems() ? 'ครูยังไม่ได้เผยแพร่โจทย์' : 'กำลังโหลดโจทย์')}));
   $('prob').replaceChildren(
     h('h2', {textContent: cur.title}), h('p', {textContent: cur.text}),
@@ -69,9 +85,10 @@ function drawProblem() {
 }
 function pick(p) {
   if (busy) return;
+  if ((p === FREE) !== (cur === FREE)) $('trybox').open = p === FREE;
   cur = p; $('res').replaceChildren();
   if (!p) { drawList(); return drawProblem(); }
-  store.set('problem', p.id); $('stdin').value = (p.samples[0] || [''])[0];
+  store.set('problem', p.id); $('stdin').value = firstInput();
   drawList(); showCurrent(); drawProblem(); loadCode();
   if (scrollY > $('practice').offsetTop) scrollTo({top: $('practice').offsetTop});
 }
@@ -85,7 +102,7 @@ const states = {};
 function showState() {
   const s = states[lang];
   $('eng').textContent = !s ? '' : s.state === 'loading' ? `กำลังโหลด ${LANG[lang]} ${(s.got / 1e6).toFixed(1)}/${(s.total / 1e6).toFixed(1)} MB`
-    : s.state === 'starting' ? `กำลังเตรียม ${LANG[lang]}` : s.state === 'ready' ? `${LANG[lang]} พร้อมใช้` : `เปิดระบบ ${LANG[lang]} ไม่สำเร็จ กดส่งตรวจเพื่อลองใหม่`;
+    : s.state === 'starting' ? `กำลังเตรียม ${LANG[lang]}` : s.state === 'ready' ? `${LANG[lang]} พร้อมใช้` : `เปิดระบบ ${LANG[lang]} ไม่สำเร็จ ${cur === FREE ? 'กดรัน' : 'กดส่งตรวจ'}เพื่อลองใหม่`;
 }
 Judge.onState(s => { states[s.lang] = s; showState(); });
 
@@ -93,7 +110,8 @@ const lineLink = n => n ? h('button', {type: 'button', className: 'link', textCo
 function errorNote(title, r) {
   const text = (r.error || '').replace(/^main\.c:/gm, 'บรรทัด ').trim();
   const line = r.line || +(/main\.c:(\d+):\d+: (?:fatal )?error/.exec(r.error || '') || [])[1] || 0;
-  return h('div', {className: 'note bad'}, h('h3', {textContent: title}), HINT[r.kind] ? h('p', {textContent: HINT[r.kind]}) : null, text ? h('pre', {textContent: text}) : null, lineLink(line));
+  const hint = cur === FREE && FREE_HINT[r.kind] || HINT[r.kind];
+  return h('div', {className: 'note bad'}, h('h3', {textContent: title}), hint ? h('p', {textContent: hint}) : null, text ? h('pre', {textContent: text}) : null, lineLink(line));
 }
 const warnNote = log => log && log.trim() ? h('details', {}, h('summary', {textContent: 'คำเตือนจากตัวคอมไพล์'}), h('pre', {textContent: log.replace(/^main\.c:/gm, 'บรรทัด ').trim()})) : null;
 const cells = (list, total) => h('div', {className: 'cells'}, ...Array.from({length: total}, (_, i) => h('div', {className: list[i]?.status || ''}, h('b', {textContent: `เคส ${i + 1}`}), list[i] ? LABEL[list[i].status] : 'รอตรวจ')));
@@ -156,7 +174,7 @@ async function copy() {
 let view = 'practice', cached = OFFLINE_FILE, started = false, touched = false, outdated = false;
 // เมื่อเวอร์ชันใหม่พร้อม หน้านี้โหลดใหม่เองเฉพาะตอนที่ไม่มีอะไรหาย นอกนั้นแสดงปุ่มให้กดเอง
 const codeSaved = () => !cur || store.get(codeKey(), START[lang]) === editor.get();
-const nothingToLose = () => !touched || document.hidden && view === 'practice' && !DB.needsRoom && !$('dlg').open && !$('res').childElementCount && $('stdin').value === (cur?.samples[0] || [''])[0];
+const nothingToLose = () => !touched || document.hidden && view === 'practice' && !DB.needsRoom && !$('dlg').open && !$('res').childElementCount && $('stdin').value === firstInput();
 function update() {
   if (!outdated) return;
   if (started && !busy && codeSaved() && nothingToLose()) { outdated = false; return location.reload(); }
@@ -186,6 +204,7 @@ if (!OFFLINE_FILE && 'serviceWorker' in navigator && location.protocol.startsWit
   followUpdates(navigator.serviceWorker);
 
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
+$('free').onclick = () => pick(FREE); $('stdin').oninput = e => { if (cur === FREE) store.set('stdin', e.target.value); };
 $('send').onclick = submit; $('run').onclick = trial; $('copy').onclick = copy;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 
@@ -221,7 +240,7 @@ function account() {
   if (s === stamp || busy) return drawList();
   const same = stamp && JSON.parse(stamp)[0] === u?.id, old = cur;
   stamp = s; list = next;
-  const now = list.find(p => p.id === (same && old ? old.id : store.get('problem'))) || list[0];
+  const now = findProblem(same && old ? old.id : store.get('problem'));
   if (same && old && now && old.id === now.id) { cur = now; drawList(); drawProblem(); } else pick(now);
 }
 DB.onChange(account);
