@@ -1,0 +1,5 @@
+// เก็บทุกไฟล์ไว้ในเครื่องตั้งแต่เปิดครั้งแรก เพื่อใช้ต่อได้ตอนไม่มีเน็ต
+const CACHE='boytugrader-b649d93b18ae',FILES=["./","fonts.css","style.css","config.js","editor.js","problems.js","runner.js","app.js","assets/pyodide.mjs.bin","assets/pyodide.asm.mjs.bin","assets/pyodide.asm.wasm.bin","assets/python_stdlib.zip.bin","assets/pyodide-lock.json.bin","assets/bundle.js.bin","assets/llvm.core.wasm.bin","assets/llvm.core2.wasm.bin","assets/llvm.core3.wasm.bin","assets/llvm.core4.wasm.bin","assets/llvm-resources.tar.bin"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('boytugrader-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});

@@ -1,0 +1,31 @@
+{
+  "name": "boytugrader",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs file && node test.mjs web && node test.mjs py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource/anuphan": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  },
+  "devDependencies": {
+    "@yowasp/clang": "22.0.0-git20695-13",
+    "pyodide": "314.0.8"
+  },
+  "private": true
+}

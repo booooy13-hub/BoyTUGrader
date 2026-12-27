@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>BoyTUGrader</title>
+<meta name="claude:search" content="เว็บฝึกเขียนโปรแกรมภาษา Python และ C พร้อมระบบตรวจอัตโนมัติ (online judge, code grader). ผู้เรียนเลือกโจทย์ เขียนโค้ด ทดลองรัน แล้วกดส่งเพื่อดูคะแนนและผลแต่ละเคส ใช้ได้แม้ไม่มีอินเทอร์เน็ต หน้าตาเป็นแถบสีเหลืองกับตัวแก้ไขโค้ด">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffd23c'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%231b1a17' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>BoyTUGrader</h1>
+  <p id="net" role="status"></p>
+  <label for="name">ชื่อนักเรียน <input id="name" autocomplete="off" maxlength="60" placeholder="พิมพ์ชื่อ"></label>
+</header>
+<main>
+  <nav aria-label="โจทย์">
+    <div id="list"></div>
+    <div id="sum"><span>คะแนนรวม</span><strong id="total"></strong><button class="btn" id="copy" type="button">คัดลอกผลคะแนน</button></div>
+  </nav>
+  <section id="prob" aria-label="รายละเอียดโจทย์"></section>
+  <section id="work" aria-label="เขียนโค้ด">
+    <div class="tools">
+      <div class="seg" role="group" aria-label="ภาษา"><button type="button" data-lang="python">Python</button><button type="button" data-lang="c">C</button></div>
+      <span id="eng" role="status"></span>
+    </div>
+    <div id="ed"></div>
+    <div class="tools"><button class="btn go" id="send" type="button">ส่งตรวจ</button><button class="btn" id="run" type="button">ทดลองรัน</button></div>
+    <div id="res" aria-live="polite"></div>
+    <details id="trybox"><summary>ข้อมูลเข้าสำหรับทดลองรัน</summary><textarea id="stdin" aria-label="ข้อมูลเข้าสำหรับทดลองรัน" spellcheck="false"></textarea></details>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="editor.js"></script>
+<script src="problems.js"></script>
+<script src="runner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
