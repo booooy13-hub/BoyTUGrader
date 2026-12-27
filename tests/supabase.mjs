@@ -18,7 +18,7 @@ const T1=await mk('t','ครูบอย'),A=await mk('a','=SUM(1)เด็ก�
 const sql=s=>execFileSync('docker',['exec','-e','PGPASSWORD=pw','sdb','psql','-U','postgres','-h','127.0.0.1','-Atc',s,'postgres']).toString().trim();
 sql(`update public.profiles set role='teacher' where id='${T1.id}'`);
 const sub=(o={})=>({id:randomUUID(),problem_id:'01_sum',lang:'c',code:'x',passed:8,total:8,score:100,submitted_at:new Date().toISOString(),...o});
-sql(`delete from public.problems where id not like '0%'`);
+sql(`delete from public.problems where id not like '0%'; delete from auth.users where email like 't%@school.ac.th' and email not like '${run}%'`);
 let r;
 r=await A.from('profiles').select('*');ok('student sees only self, role forced to student',r.data?.length===1&&r.data[0].role==='student',r);
 r=await A.from('profiles').update({role:'teacher'}).eq('id',A.id);ok('student cannot self-promote',r.error?.code==='42501',r);
