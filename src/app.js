@@ -48,6 +48,14 @@ function drawList() {
   }));
   $('total').textContent = `${list.reduce((s, p) => s + (best[p.id]?.score || 0), 0)}/${list.length * 100}`;
 }
+// เลื่อนเฉพาะรายการโจทย์ให้เห็นข้อที่เลือก ไม่เลื่อนทั้งหน้า
+function showCurrent() {
+  const l = $('list'), b = l.querySelector('[aria-current=true]');
+  if (!b) return;
+  const o = l.getBoundingClientRect(), r = b.getBoundingClientRect();
+  if (r.top < o.top || r.bottom > o.bottom) l.scrollTop += r.top - o.top - (o.height - r.height) / 2;
+  if (r.left < o.left || r.right > o.right) l.scrollLeft += r.left - o.left - (o.width - r.width) / 2;
+}
 function drawProblem() {
   $('work').hidden = !cur;
   if (!cur) return $('prob').replaceChildren(h('h2', {textContent: 'ยังไม่มีโจทย์'}), h('p', {textContent: DB.loadError || (DB.problems() ? 'ครูยังไม่ได้เผยแพร่โจทย์' : 'กำลังโหลดโจทย์')}));
@@ -64,7 +72,8 @@ function pick(p) {
   cur = p; $('res').replaceChildren();
   if (!p) { drawList(); return drawProblem(); }
   store.set('problem', p.id); $('stdin').value = (p.samples[0] || [''])[0];
-  drawList(); drawProblem(); loadCode();
+  drawList(); showCurrent(); drawProblem(); loadCode();
+  if (scrollY > $('practice').offsetTop) scrollTo({top: $('practice').offsetTop});
 }
 function setLang(l) {
   if (busy) return;

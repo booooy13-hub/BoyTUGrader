@@ -15,7 +15,8 @@ header input{height:44px;width:190px;padding:0 12px;border:1.5px solid var(--lin
 header p{font-size:14px}
 main{display:grid;grid-template-columns:230px minmax(280px,5fr) minmax(0,8fr);align-items:start}
 nav{padding:16px 12px;display:grid;gap:4px}
-#list{display:grid;gap:4px}
+#list{display:grid;gap:4px;align-content:start;overflow-y:auto}
+@media(min-width:1081px){nav{position:sticky;top:0;max-height:calc(100vh - 80px);grid-template-rows:minmax(0,1fr) auto}}
 #list button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;min-height:48px;padding:6px 12px;border:0;border-radius:8px;background:none;text-align:start}
 #list button:hover{background:var(--soft)}#list button[aria-current=true]{background:var(--pink);color:var(--pinkink);font-weight:600}
 nav b{font-variant-numeric:tabular-nums}
@@ -68,7 +69,7 @@ header h1,header h1 a{color:var(--pink);text-decoration:none}.btn.go:hover{backg
 fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0;display:grid;gap:6px}legend{font-weight:600;padding:0 6px}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;margin-right:auto}.check input{width:20px;height:20px;accent-color:var(--act)}
 .edit>.btn{justify-self:start}#emsg:empty{display:none}#emsg{font-weight:600}
-.scroll{overflow-x:auto}table{border-collapse:collapse;min-width:100%}th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}thead th{font-size:14px;vertical-align:bottom}tr>:first-child{text-align:start}tbody th{font-weight:600}small{display:block;font-weight:400}
+.scroll{overflow-x:auto}table{border-collapse:collapse;min-width:100%}th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}thead th{font-size:14px;vertical-align:bottom}tr>:first-child{text-align:start;position:sticky;left:0;background:var(--bg)}tbody th{font-weight:600}small{display:block;font-weight:400}
 .cell{min-width:52px;min-height:44px;border:0;border-radius:8px;background:var(--soft);font-weight:600}.cell.full{background:var(--okbg);color:var(--ok)}
 #detail{display:grid;gap:6px}#detail pre{background:var(--soft);border-radius:8px;padding:12px 14px}
 dialog{border:0;border-radius:12px;padding:24px;max-width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}

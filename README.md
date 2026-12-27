@@ -17,6 +17,7 @@
 ## ทดสอบ
 
     npm test
+    node tests/problems.mjs <โฟลเดอร์เฉลย>   # ส่งเฉลยทุกข้อให้ตัวตรวจจริง (เฉลยไม่ได้อยู่ใน repo นี้)
     node tests/update.mjs idle   # การเปลี่ยนเวอร์ชันของเว็บ มีโหมด idle typing hidden engine broken
     bash tests/supabase-up.sh && node tests/supabase.mjs   # ต้องมี Docker
 
