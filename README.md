@@ -17,6 +17,7 @@
 ## ทดสอบ
 
     npm test
+    node tests/update.mjs idle   # การเปลี่ยนเวอร์ชันของเว็บ มีโหมด idle typing hidden engine broken
     bash tests/supabase-up.sh && node tests/supabase.mjs   # ต้องมี Docker
 
 ## ซอฟต์แวร์ที่ใช้

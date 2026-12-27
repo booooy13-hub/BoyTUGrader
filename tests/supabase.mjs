@@ -2,16 +2,18 @@
 import {createClient} from '@supabase/supabase-js';
 import {chromium} from 'playwright-core';
 import {execFileSync} from 'node:child_process';
-import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {createHmac, randomUUID} from 'node:crypto';
+import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {createHash,createHmac, randomUUID} from 'node:crypto';
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),SEC='super-secret-jwt-token-with-at-least-32-characters';
 const h=b64({alg:'HS256',typ:'JWT'})+'.'+b64({role:'anon',exp:4e9}),KEY=h+'.'+createHmac('sha256',SEC).update(h).digest('base64url'),URL_='http://localhost:8200';
 const T={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css'};let up=true;
+// ใช้ฐานข้อมูลจำลองแทนของจริง จึงต้องแก้ค่าตรวจไฟล์ใน sw.js ให้ตรงกันด้วย
+const sha=b=>createHash('sha256').update(b).digest('hex'),local=b=>String(b).replace(/globalThis.SUPABASE=\{.*?\}/,()=>`globalThis.SUPABASE=${JSON.stringify({url:URL_,key:KEY})}`);
 http.createServer(async(q,r)=>{
  const m=/^\/(auth|rest)\/v1(\/.*)/.exec(q.url);
  if(m&&m[2]==='/settings'){r.writeHead(200,{'content-type':'application/json'});return r.end('{"external":{"google":true}}')}
  if(m){const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};if(q.method==='OPTIONS'){r.writeHead(204,cors);return r.end()}
   const x=http.request({port:m[1]==='auth'?9999:3000,host:'127.0.0.1',path:m[2],method:q.method,headers:{...q.headers,host:'localhost'}},y=>{r.writeHead(y.statusCode,y.headers);y.pipe(r)});x.on('error',()=>{r.writeHead(502);r.end()});return q.pipe(x)}
- try{const p=q.url.split('?')[0].replace(/^\/$/,'/index.html');let b=await readFile('docs'+p);if(p==='/config.js')b=String(b).replace(/globalThis.SUPABASE=\{.*?\}/,()=>`globalThis.SUPABASE=${JSON.stringify({url:URL_,key:KEY})}`);r.writeHead(200,{'content-type':T[p.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end()}
+ try{const p=q.url.split('?')[0].replace(/^\/$/,'/index.html');let b=await readFile('docs'+p);if(p==='/config.js')b=local(b);if(p==='/sw.js'){const c=await readFile('docs/config.js');b=String(b).replace(sha(c),sha(local(c)))}r.writeHead(200,{'content-type':T[p.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end()}
 }).listen(8200);
 let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':JSON.stringify(x))};
 const run='t'+Date.now(),mk=async(n,name)=>{const c=createClient(URL_,KEY,{auth:{persistSession:false}});const {data,error}=await c.auth.signUp({email:`${run}${n}@school.ac.th`,password:'Passw0rd!x',options:{data:{full_name:name,role:'teacher'}}});if(error)throw error;return Object.assign(c,{id:data.user.id,email:data.user.email})};

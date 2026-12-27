@@ -52,14 +52,10 @@ const names = ['config.js', ...Object.keys(js)];
 wr('docs/index.html', page('<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">', names.map(n => `<script src="${n}"></script>`).join('\n')));
 for (const [f, t] of [['privacy', 'นโยบายความเป็นส่วนตัว'], ['terms', 'ข้อกำหนดการใช้งาน']])
   wr(`docs/${f}.html`, brand(`<!DOCTYPE html>\n<html lang="th"><head><meta charset="utf-8"><title>${t} BoyTUGrader</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="%ICON%"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head><body>\n<header><h1><a href="./"><img src="%LOGO%" alt="" width="52" height="52">BoyTUGrader</a></h1></header>\n<main class="doc" style="display:block">\n${src(f + '.html')}</main></body></html>\n`));
-const hash = createHash('sha256'); for (const n of names) hash.update(rd('docs/' + n)); hash.update(src('style.css') + src('index.html') + src('privacy.html') + src('terms.html') + src('susu-logo.svg') + src('susu-icon.svg')); for (const n in assets) hash.update(assets[n]);
-const all = ['./', 'privacy.html', 'terms.html', 'fonts.css', 'style.css', ...names, ...Object.keys(assets).map(n => `assets/${n}.bin`)];
-wr('docs/sw.js', `// เก็บทุกไฟล์ไว้ในเครื่องตั้งแต่เปิดครั้งแรก เพื่อใช้ต่อได้ตอนไม่มีเน็ต
-const CACHE='boytugrader-${hash.digest('hex').slice(0, 12)}',FILES=${JSON.stringify(all)};
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('boytugrader-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
-`);
+const sha = b => createHash('sha256').update(b).digest('hex');
+const files = Object.fromEntries(['./', 'privacy.html', 'terms.html', 'fonts.css', 'style.css', ...names].map(n => [n, sha(rd('docs/' + (n === './' ? 'index.html' : n)))]));
+const engines = Object.fromEntries(Object.entries(assets).map(([n, b]) => [`assets/${n}.bin`, sha(b)]));
+wr('docs/sw.js', src('sw.js').replace('%VERSION%', sha(JSON.stringify([files, engines])).slice(0, 12)).replace('%FILES%', JSON.stringify(files)).replace('%ENGINES%', JSON.stringify(engines)));
 // ไฟล์เดียว
 wr('dist/BoyTUGrader.html', page(`<style>${fonts}\n${src('style.css')}</style>`,
   Object.entries(assets).map(([n, b]) => `<script type="text/plain" id="asset:${n}">${b.toString('base64')}</script>`).join('\n') + '\n' +

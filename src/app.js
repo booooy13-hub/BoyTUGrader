@@ -109,7 +109,7 @@ async function work(label, fn) {
   busy = true; $('send').disabled = $('run').disabled = true;
   $('res').replaceChildren(h('p', {textContent: label}));
   try { await fn(); } catch (e) { $('res').replaceChildren(errorNote('ระบบตรวจขัดข้อง ลองกดอีกครั้ง', {error: e.message})); }
-  busy = false; $('send').disabled = $('run').disabled = false;
+  busy = false; $('send').disabled = $('run').disabled = false; update();
 }
 const empty = () => !editor.get().trim() && ($('res').replaceChildren(h('p', {textContent: 'เขียนโค้ดก่อน แล้วกดอีกครั้ง'})), editor.focus(), true);
 function submit() {
@@ -144,17 +144,42 @@ async function copy() {
   }
   $('copy').textContent = ok ? 'คัดลอกแล้ว' : 'คัดลอกไม่สำเร็จ'; setTimeout(() => $('copy').textContent = 'คัดลอกผลคะแนน', 2000);
 }
-let cached = OFFLINE_FILE;
+let view = 'practice', cached = OFFLINE_FILE, started = false, touched = false, outdated = false;
+// เมื่อเวอร์ชันใหม่พร้อม หน้านี้โหลดใหม่เองเฉพาะตอนที่ไม่มีอะไรหาย นอกนั้นแสดงปุ่มให้กดเอง
+const codeSaved = () => !cur || store.get(codeKey(), START[lang]) === editor.get();
+const nothingToLose = () => !touched || document.hidden && view === 'practice' && !DB.needsRoom && !$('dlg').open && !$('res').childElementCount && $('stdin').value === (cur?.samples[0] || [''])[0];
+function update() {
+  if (!outdated) return;
+  if (started && !busy && codeSaved() && nothingToLose()) { outdated = false; return location.reload(); }
+  $('update').hidden = false;
+}
+function followUpdates(sw) {
+  let had = !!sw.controller, checked = Date.now();
+  for (const t of ['pointerdown', 'keydown', 'input']) addEventListener(t, () => { touched = true; }, {capture: true, once: true});
+  // ครั้งแรกที่เปิดเว็บก็เกิดเหตุการณ์นี้ แต่หน้าเป็นเวอร์ชันล่าสุดอยู่แล้ว
+  sw.addEventListener('controllerchange', () => { if (had) { outdated = true; update(); } had = true; });
+  sw.register('sw.js').then(reg => {
+    // หน้าที่เปิดค้างไว้นานจะไม่ถามหาเวอร์ชันใหม่เอง
+    const check = () => { if (navigator.onLine && Date.now() - checked > 10 * 60e3) { checked = Date.now(); reg.update().catch(() => {}); } };
+    setInterval(check, 60e3);
+    document.addEventListener('visibilitychange', () => { check(); update(); });
+    return sw.ready;
+  }).then(() => { cached = true; net(); }).catch(() => {});
+  $('update').onclick = async () => {
+    if (busy || UI.leave && !await UI.leave()) return;
+    if (!codeSaved() && !await UI.dialog('เครื่องนี้บันทึกโค้ดไม่ได้', 'คัดลอกโค้ดเก็บไว้ก่อน เพราะโค้ดจะหายเมื่ออัปเดต', 'อัปเดตเลย')) return;
+    UI.leave = null; location.reload();
+  };
+}
 const net = () => $('net').textContent = DB.waiting() ? `รอส่งงาน ${DB.waiting()} รายการเมื่อมีเน็ต` : OFFLINE_FILE ? 'ใช้ได้โดยไม่ต้องต่อเน็ต' : cached ? (navigator.onLine ? 'ออนไลน์ และพร้อมใช้ตอนไม่มีเน็ต' : 'ออฟไลน์ ใช้งานได้ตามปกติ') : 'ออนไลน์';
 addEventListener('online', net); addEventListener('offline', net);
 if (!OFFLINE_FILE && 'serviceWorker' in navigator && location.protocol.startsWith('http'))
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { cached = true; net(); }).catch(() => {});
+  followUpdates(navigator.serviceWorker);
 
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
 $('send').onclick = submit; $('run').onclick = trial; $('copy').onclick = copy;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 
-let view = 'practice';
 const showView = () => { for (const n of ['practice', 'manage', 'rooms', 'scores']) $(n).hidden = DB.needsRoom || n !== view; $('join').hidden = !DB.needsRoom; };
 UI.view = async v => {
   if (UI.leave && !await UI.leave()) return;
@@ -192,5 +217,5 @@ function account() {
 }
 DB.onChange(account);
 account(); setLang(lang); UI.view('practice');
-DB.start().catch(UI.fail);
+DB.start().catch(UI.fail).finally(() => { started = true; update(); });
 }
