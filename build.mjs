@@ -39,7 +39,9 @@ const config = offline => `const OFFLINE_FILE=${offline};globalThis.SUPABASE=${J
 const supa = JSON.parse(src('config.json'));
 const db = buildSync({entryPoints: ['src/db.js'], bundle: true, minify: true, write: false, format: 'iife'}).outputFiles[0].text;
 const js = {'editor.js': editor, 'db.js': db, 'teacher.js': src('teacher.js'), 'problems.js': src('problems.js'), 'runner.js': src('runner.js'), 'app.js': src('app.js')};
-const page = (head, scripts) => src('index.html').replace('<!--HEAD-->', () => head).replace('<!--SCRIPTS-->', () => scripts);
+const svg = f => 'data:image/svg+xml;base64,' + Buffer.from(src(f)).toString('base64');
+const brand = s => s.replaceAll('%LOGO%', svg('susu-logo.svg')).replaceAll('%ICON%', svg('susu-icon.svg'));
+const page = (head, scripts) => brand(src('index.html')).replace('<!--HEAD-->', () => head).replace('<!--SCRIPTS-->', () => scripts);
 const safe = s => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
 // เว็บ
@@ -49,8 +51,8 @@ for (const n in assets) wr(`docs/assets/${n}.bin`, assets[n]);
 const names = ['config.js', ...Object.keys(js)];
 wr('docs/index.html', page('<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">', names.map(n => `<script src="${n}"></script>`).join('\n')));
 for (const [f, t] of [['privacy', 'นโยบายความเป็นส่วนตัว'], ['terms', 'ข้อกำหนดการใช้งาน']])
-  wr(`docs/${f}.html`, `<!DOCTYPE html>\n<html lang="th"><head><meta charset="utf-8"><title>${t} BoyTUGrader</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head><body>\n<header><h1><a href="./">BoyTUGrader</a></h1></header>\n<main class="doc" style="display:block">\n${src(f + '.html')}</main></body></html>\n`);
-const hash = createHash('sha256'); for (const n of names) hash.update(rd('docs/' + n)); hash.update(src('style.css') + src('index.html') + src('privacy.html') + src('terms.html')); for (const n in assets) hash.update(assets[n]);
+  wr(`docs/${f}.html`, brand(`<!DOCTYPE html>\n<html lang="th"><head><meta charset="utf-8"><title>${t} BoyTUGrader</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="%ICON%"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head><body>\n<header><h1><a href="./"><img src="%LOGO%" alt="" width="52" height="52">BoyTUGrader</a></h1></header>\n<main class="doc" style="display:block">\n${src(f + '.html')}</main></body></html>\n`));
+const hash = createHash('sha256'); for (const n of names) hash.update(rd('docs/' + n)); hash.update(src('style.css') + src('index.html') + src('privacy.html') + src('terms.html') + src('susu-logo.svg') + src('susu-icon.svg')); for (const n in assets) hash.update(assets[n]);
 const all = ['./', 'privacy.html', 'terms.html', 'fonts.css', 'style.css', ...names, ...Object.keys(assets).map(n => `assets/${n}.bin`)];
 wr('docs/sw.js', `// เก็บทุกไฟล์ไว้ในเครื่องตั้งแต่เปิดครั้งแรก เพื่อใช้ต่อได้ตอนไม่มีเน็ต
 const CACHE='boytugrader-${hash.digest('hex').slice(0, 12)}',FILES=${JSON.stringify(all)};
