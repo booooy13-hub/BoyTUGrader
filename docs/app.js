@@ -137,7 +137,7 @@ function trial() {
 }
 async function copy() {
   const d = new Date(), rows = list.map((p, i) => `${i + 1}. ${p.title}: ${best[p.id] ? `${best[p.id].score} (${LANG[best[p.id].lang]})` : 'ยังไม่ส่ง'}`);
-  const text = [`BoyTUGrader ${d.toLocaleDateString('th-TH')}`, `ชื่อ: ${DB.user?.name || $('name').value || '-'}`, ...rows, `รวม ${$('total').textContent}`].join('\n');
+  const text = [`BoyTUGrader ${d.toLocaleDateString('th-TH')}`, `ชื่อ: ${DB.user?.name || $('name').value || '-'}`, ...(DB.user?.room ? [`ห้อง: ${DB.user.room.name}`] : []), ...rows, `รวม ${$('total').textContent}`].join('\n');
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch {
     const t = h('textarea', {value: text}); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
@@ -154,25 +154,34 @@ $('name').value = store.get('name', ''); $('name').oninput = e => store.set('nam
 $('send').onclick = submit; $('run').onclick = trial; $('copy').onclick = copy;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 
+let view = 'practice';
+const showView = () => { for (const n of ['practice', 'manage', 'rooms', 'scores']) $(n).hidden = DB.needsRoom || n !== view; $('join').hidden = !DB.needsRoom; };
 UI.view = async v => {
   if (UI.leave && !await UI.leave()) return;
   if (busy) return;
-  for (const n of ['practice', 'manage', 'scores']) $(n).hidden = n !== v;
+  view = v; showView();
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
-  if (v === 'manage') Teacher.manage(); else if (v === 'scores') Teacher.scores();
+  if (v === 'manage') Teacher.manage(); else if (v === 'rooms') Teacher.rooms(); else if (v === 'scores') Teacher.scores();
 };
 UI.fail = e => { $('notice').hidden = !e; $('notice').textContent = e ? `ทำรายการไม่สำเร็จ ${navigator.onLine ? '' : 'เพราะไม่มีเน็ต '}(${e.message || e})` : ''; };
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => UI.view(b.dataset.view));
 $('login').onclick = () => DB.login().catch(UI.fail);
 $('logout').onclick = async () => { if (!UI.leave || await UI.leave()) DB.logout(); };
 $('who').onclick = async () => { const n = await UI.dialog('ชื่อที่ครูเห็น', 'ใช้ชื่อและนามสกุลจริง', 'บันทึก', DB.user.name); if (n) DB.rename(n).then(() => UI.fail(), UI.fail); };
+$('joinf').onsubmit = async e => {
+  e.preventDefault(); $('jok').disabled = true; $('jmsg').textContent = 'กำลังตรวจรหัส';
+  try { await DB.joinRoom($('jcode').value); $('jmsg').textContent = $('jcode').value = ''; }
+  catch (x) { $('jmsg').textContent = /bad_code/.test(x.message) ? 'ไม่พบห้องที่ใช้รหัสนี้ ตรวจตัวอักษรอีกครั้ง' : /has_room/.test(x.message) ? 'บัญชีนี้มีห้องแล้ว ให้รีเฟรชหน้า' : navigator.onLine ? 'เข้าห้องไม่สำเร็จ ลองอีกครั้ง' : 'ต้องต่อเน็ตเพื่อเข้าห้อง'; }
+  $('jok').disabled = false;
+};
 // วาดใหม่เมื่อบัญชีหรือโจทย์เปลี่ยน โดยไม่แตะโค้ดที่กำลังพิมพ์ถ้าโจทย์ข้อเดิมยังเหมือนเดิม
 function account() {
   const u = DB.user;
   $('guest').hidden = !!u; $('acct').hidden = !u; $('login').hidden = !!u || !DB.canLogin; $('views').hidden = !DB.teacher;
-  if (u) $('who').textContent = u.name || u.email;
+  if (u) $('who').textContent = (u.name || u.email) + (u.room ? ` (${u.room.name})` : '');
   net();
-  if (!DB.teacher && $('practice').hidden) { UI.leave = null; UI.view('practice'); }
+  showView();
+  if (!DB.teacher && view !== 'practice') { UI.leave = null; UI.view('practice'); }
   const next = getProblems(), s = JSON.stringify([u?.id, next, DB.loadError]);
   best = store.get('best', {});
   if (s === stamp || busy) return drawList();

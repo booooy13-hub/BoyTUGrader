@@ -30,9 +30,9 @@ async function refresh() {
   if (!session) return;
   const id = session.user.id;
   try {
-    const p = must(await client.from('profiles').select('id, full_name, email, role').eq('id', id).maybeSingle());
+    const p = must(await client.from('profiles').select('id, full_name, email, role, room:rooms(id, name)').eq('id', id).maybeSingle());
     if (!p) { await logout(); return; } // ครูลบบัญชีนี้แล้ว
-    user = {id, name: p.full_name, email: p.email, role: p.role}; write('user', user);
+    user = {id, name: p.full_name, email: p.email, role: p.role, room: p.room}; write('user', user);
     changed();
     const problems = (await all(() => client.from('problems').select('*').order('position').order('id'))).map(toLocal);
     write(mine('problems'), problems);
@@ -70,6 +70,8 @@ globalThis.DB = {
   enabled, onChange: f => listeners.push(f), client,
   get user() { return user; },
   get teacher() { return user?.role === 'teacher'; },
+  // นักเรียนที่ล็อกอินแล้วแต่ยังไม่ได้ใส่รหัสห้อง
+  get needsRoom() { return !!user && user.role !== 'teacher' && !user.room; },
   // แสดงปุ่มล็อกอินเมื่อเปิดผู้ให้บริการ Google ใน Supabase แล้วเท่านั้น
   get canLogin() { return ready; },
   get loadError() { return loadError; },
@@ -97,6 +99,10 @@ globalThis.DB = {
     must(await client.from('profiles').update({full_name: name}).eq('id', user.id));
     user = {...user, name}; write('user', user); changed();
   },
+  async joinRoom(code) {
+    must(await client.rpc('join_room', {room_code: code}));
+    await refresh();
+  },
   submit(s) {
     const item = {id: uuid(), submitted_at: new Date().toISOString(), ...s};
     const ok = write(mine('queue'), [...read(mine('queue'), []), item]);
@@ -108,11 +114,24 @@ globalThis.DB = {
   patchProblem: async (id, v) => must(await client.from('problems').update(v).eq('id', id)),
   deleteProblem: async id => must(await client.from('problems').delete().eq('id', id)),
   deleteStudent: async id => must(await client.rpc('delete_student', {student: id})),
+  rooms: () => all(() => client.from('rooms').select('id, name, code, profiles(count)').order('name').order('id')),
+  // ไม่มีตัวที่อ่านสับสน เช่น 0 กับ O หรือ 1 กับ I
+  async saveRoom(room) {
+    for (let i = 0; ; i++) {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+      const v = {...(room.name != null && {name: room.name}), ...(room.newCode && {code})};
+      const r = await (room.id ? client.from('rooms').update(v).eq('id', room.id) : client.from('rooms').insert(v));
+      if (r.error?.code === '23505' && i < 5) continue;
+      return must(r);
+    }
+  },
+  deleteRoom: async id => must(await client.from('rooms').delete().eq('id', id)),
+  moveStudent: async (id, room) => must(await client.rpc('move_student', {student: id, room})),
   async scoreboard() {
-    const [students, best] = await Promise.all([
-      all(() => client.from('profiles').select('id, full_name, email').eq('role', 'student').order('full_name').order('id')),
-      all(() => client.from('best_scores').select('*').order('user_id').order('problem_id'))]);
-    return {students, best};
+    const [students, best, rooms] = await Promise.all([
+      all(() => client.from('profiles').select('id, full_name, email, room_id').eq('role', 'student').order('full_name').order('id')),
+      all(() => client.from('best_scores').select('*').order('user_id').order('problem_id')), DB.rooms()]);
+    return {students, best, rooms};
   },
   history: async (uid, pid) => must(await client.from('submissions').select('id, lang, code, score, passed, total, submitted_at').eq('user_id', uid).eq('problem_id', pid).order('submitted_at', {ascending: false}).limit(30)),
 };

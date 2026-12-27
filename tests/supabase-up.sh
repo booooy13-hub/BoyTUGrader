@@ -7,6 +7,6 @@ docker run -d --name sauth --network host -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_A
 sleep 6
 docker run -d --name srest --network host -e PGRST_DB_URI=postgres://authenticator:pw@127.0.0.1:5432/postgres -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=$S -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest:v16.8 >/dev/null
 P="docker exec -i -e PGPASSWORD=pw sdb psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -q postgres"
-$P < supabase/migrations/20261227000000_init.sql && $P < supabase/seed.sql && echo schema ok
+cat supabase/migrations/*.sql | $P && $P < supabase/seed.sql && echo schema ok
 docker restart srest >/dev/null; sleep 3
 curl -s localhost:9999/health; docker logs sauth 2>&1 | tail -2 | cut -c1-200; curl -s localhost:3000/problems | head -c 200

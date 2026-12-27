@@ -76,3 +76,5 @@ dialog{border:0;border-radius:12px;padding:24px;max-width:min(440px,calc(100vw -
 footer{border-top:1px solid var(--line);padding:16px 20px 28px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 18px}a{color:inherit}
 .doc{max-width:720px;margin:auto;padding:28px 20px 48px}.doc h1{font-size:clamp(28px,4vw,36px);margin-bottom:14px}.doc h2{font-size:20px;margin:26px 0 6px}.doc p+p{margin-top:10px}.doc ul{padding-left:22px}.doc li{margin:4px 0}
 header h1,header h1 a{display:flex;align-items:center;gap:12px}header h1 img{flex:none}
+select{font:inherit;color:inherit;height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--soft);max-width:220px}.pick{display:flex;align-items:center;gap:8px;font-weight:600}
+.code{font:600 26px/1 var(--mono);letter-spacing:.12em;color:var(--pink);user-select:all}#jcode{font:600 24px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;height:56px}#jmsg{font-weight:600}#jmsg:empty,#dlgp:empty{display:none}.edit h2+p{max-width:60ch}

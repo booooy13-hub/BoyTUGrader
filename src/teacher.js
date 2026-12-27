@@ -85,12 +85,39 @@ const Teacher = (() => {
   }
   addEventListener('beforeunload', e => { if (UI.leave && document.querySelector('.edit')) e.preventDefault(); });
 
+  async function rooms() {
+    $('rooms').replaceChildren(h('h2', {textContent: 'ห้องเรียน'}), h('p', {textContent: 'กำลังโหลด'}));
+    const list = await save(() => DB.rooms());
+    const act = async fn => { if (await save(fn)) rooms(); };
+    const add = async () => { const name = await UI.dialog('สร้างห้อง', 'ระบบจะสร้างรหัสห้องให้อัตโนมัติ', 'สร้าง', ''); if (name) act(() => DB.saveRoom({name, newCode: true})); };
+    $('rooms').replaceChildren(
+      h('div', {className: 'head'}, h('h2', {textContent: 'ห้องเรียน'}), list ? btn('สร้างห้อง', add, 'btn go') : btn('ลองใหม่', rooms)),
+      h('p', {textContent: 'ให้นักเรียนล็อกอิน แล้วใส่รหัสของห้องตัวเองครั้งเดียว ถ้าเข้าผิดห้อง ย้ายได้ที่หน้าคะแนนนักเรียน'}),
+      !list ? '' : list.length ? h('ul', {className: 'rows'}, ...list.map(r => h('li', {}, h('div', {}, h('b', {textContent: r.name}), h('span', {textContent: `นักเรียน ${r.profiles[0]?.count ?? 0} คน`})),
+        h('code', {className: 'code', textContent: r.code}),
+        h('div', {className: 'tools'}, btn('คัดลอกรหัส', async e => { const b = e.target; try { await navigator.clipboard.writeText(r.code); b.textContent = 'คัดลอกแล้ว'; } catch { b.textContent = 'คัดลอกไม่สำเร็จ'; } }),
+          btn('แก้ชื่อ', async () => { const name = await UI.dialog('แก้ชื่อห้อง', '', 'บันทึก', r.name); if (name) act(() => DB.saveRoom({id: r.id, name})); }),
+          btn('เปลี่ยนรหัส', async () => { if (await UI.dialog(`เปลี่ยนรหัสของ ${r.name}`, 'รหัสเดิมจะใช้เข้าห้องไม่ได้อีก คนที่อยู่ในห้องแล้วไม่กระทบ', 'เปลี่ยนรหัส')) act(() => DB.saveRoom({id: r.id, newCode: true})); }),
+          btn('ลบห้อง', async () => { if (await UI.dialog(`ลบห้อง ${r.name}`, 'นักเรียนในห้องจะกลายเป็นยังไม่มีห้องและต้องใส่รหัสใหม่ บัญชีและคะแนนไม่ถูกลบ', 'ลบห้อง')) act(() => DB.deleteRoom(r.id)); }, 'link')))))
+        : h('p', {textContent: 'ยังไม่มีห้อง กด "สร้างห้อง" เพื่อเริ่ม'}));
+  }
+
+  let room = 'all';
   async function scores() {
     $('scores').replaceChildren(h('h2', {textContent: 'คะแนนนักเรียน'}), h('p', {textContent: 'กำลังโหลด'}));
     const d = await save(() => DB.scoreboard());
     if (!d) return $('scores').replaceChildren(h('h2', {textContent: 'คะแนนนักเรียน'}), btn('ลองใหม่', scores));
     const problems = DB.problems() || [], of = {};
     for (const b of d.best) (of[b.user_id] ??= {})[b.problem_id] = b;
+    if (room !== 'all' && room !== 'none' && !d.rooms.some(r => r.id === room)) room = 'all';
+    const students = d.students.filter(s => room === 'all' || (room === 'none' ? !s.room_id : s.room_id === room));
+    const roomName = id => d.rooms.find(r => r.id === id)?.name || 'ยังไม่มีห้อง';
+    const options = (list, value) => list.map(([v, t]) => h('option', {value: v, textContent: t, selected: v === value}));
+    const pick = h('select', {id: 'roomf', onchange: e => { room = e.target.value; scores(); }}, ...options([['all', 'ทุกห้อง'], ...d.rooms.map(r => [r.id, r.name]), ['none', 'ยังไม่มีห้อง']], room));
+    const mover = s => {
+      const e = h('select', {ariaLabel: `ห้องของ ${name(s)}`, onchange: async () => { await save(() => DB.moveStudent(s.id, e.value || null)); scores(); }}, ...options([['', 'ยังไม่มีห้อง'], ...d.rooms.map(r => [r.id, r.name])], s.room_id || ''));
+      return e;
+    };
     const total = s => problems.reduce((n, p) => n + (of[s.id]?.[p.id]?.score || 0), 0);
     const name = s => s.full_name || s.email, detail = h('div', {id: 'detail'});
     const show = async (s, p) => {
@@ -104,17 +131,17 @@ const Teacher = (() => {
     };
     const csv = () => {
       const cell = v => { const s = String(v ?? ''); return '"' + (/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"'; };
-      const lines = [['ชื่อ', 'อีเมล', ...problems.map(p => p.title), 'รวม'], ...d.students.map(s => [name(s), s.email, ...problems.map(p => of[s.id]?.[p.id]?.score ?? ''), total(s)])];
+      const lines = [['ห้อง', 'ชื่อ', 'อีเมล', ...problems.map(p => p.title), 'รวม'], ...students.map(s => [roomName(s.room_id), name(s), s.email, ...problems.map(p => of[s.id]?.[p.id]?.score ?? ''), total(s)])];
       const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n')], {type: 'text/csv'}));
-      h('a', {href: url, download: 'คะแนน BoyTUGrader.csv'}).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      h('a', {href: url, download: `คะแนน BoyTUGrader ${room === 'all' ? 'ทุกห้อง' : roomName(room)}.csv`.replace(/[\\/:*?"<>|]/g, '-')}).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     };
     $('scores').replaceChildren(
-      h('div', {className: 'head'}, h('h2', {textContent: 'คะแนนนักเรียน'}), h('div', {className: 'tools'}, btn('โหลดใหม่', scores), btn('ดาวน์โหลดเป็น CSV', csv))),
-      d.students.length ? h('div', {className: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, ...['ชื่อ', ...problems.map(p => p.title), 'รวม', ''].map(t => h('th', {textContent: t, scope: 'col'})))),
-        h('tbody', {}, ...d.students.map(s => h('tr', {}, h('th', {scope: 'row'}, name(s), h('small', {textContent: s.email})),
+      h('div', {className: 'head'}, h('h2', {textContent: 'คะแนนนักเรียน'}), h('div', {className: 'tools'}, h('label', {className: 'pick'}, 'ห้อง', pick), btn('โหลดใหม่', scores), btn('ดาวน์โหลดเป็น CSV', csv))),
+      students.length ? h('div', {className: 'scroll'}, h('table', {}, h('thead', {}, h('tr', {}, ...['ชื่อ', 'ห้อง', ...problems.map(p => p.title), 'รวม', ''].map(t => h('th', {textContent: t, scope: 'col'})))),
+        h('tbody', {}, ...students.map(s => h('tr', {}, h('th', {scope: 'row'}, name(s), h('small', {textContent: s.email})), h('td', {}, mover(s)),
           ...problems.map(p => { const b = of[s.id]?.[p.id]; return h('td', {}, b ? Object.assign(btn(b.score, () => show(s, p), 'cell' + (b.score === 100 ? ' full' : '')), {title: `ส่ง ${b.attempts} ครั้ง ดูโค้ด`}) : '–'); }),
-          h('td', {}, h('b', {textContent: total(s)})), h('td', {}, btn('ลบ', () => drop(s), 'link'))))))) : h('p', {textContent: 'ยังไม่มีนักเรียนเข้าสู่ระบบ'}),
+          h('td', {}, h('b', {textContent: total(s)})), h('td', {}, btn('ลบ', () => drop(s), 'link'))))))) : h('p', {textContent: room === 'all' ? 'ยังไม่มีนักเรียนเข้าสู่ระบบ' : 'ไม่มีนักเรียนในกลุ่มนี้'}),
       detail);
   }
-  return {manage, scores};
+  return {manage, rooms, scores};
 })();

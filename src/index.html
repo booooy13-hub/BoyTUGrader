@@ -13,7 +13,7 @@
 <header>
   <h1><img src="%LOGO%" alt="" width="52" height="52">BoyTUGrader</h1>
   <p id="net" role="status"></p>
-  <div id="views" class="tabs" role="group" aria-label="หน้า" hidden><button type="button" data-view="practice">ฝึกทำโจทย์</button><button type="button" data-view="manage">จัดการโจทย์</button><button type="button" data-view="scores">คะแนนนักเรียน</button></div>
+  <div id="views" class="tabs" role="group" aria-label="หน้า" hidden><button type="button" data-view="practice">ฝึกทำโจทย์</button><button type="button" data-view="manage">จัดการโจทย์</button><button type="button" data-view="rooms">ห้องเรียน</button><button type="button" data-view="scores">คะแนนนักเรียน</button></div>
   <label for="name" id="guest">ชื่อนักเรียน <input id="name" autocomplete="off" maxlength="60" placeholder="พิมพ์ชื่อ"></label>
   <div id="acct" hidden><button type="button" class="link" id="who" title="แก้ชื่อ"></button><button type="button" class="btn" id="logout">ออกจากระบบ</button></div>
   <button type="button" class="btn go" id="login" hidden>เข้าสู่ระบบด้วย Google</button>
@@ -36,6 +36,8 @@
     <details id="trybox"><summary>ข้อมูลเข้าสำหรับทดลองรัน</summary><textarea id="stdin" aria-label="ข้อมูลเข้าสำหรับทดลองรัน" spellcheck="false"></textarea></details>
   </section>
 </main>
+<section id="join" class="page" hidden><form id="joinf" class="edit"><h2>ใส่รหัสห้อง</h2><p>ใส่รหัสที่ครูให้ เพื่อให้คะแนนเข้าห้องของตัวเอง ใส่ครั้งเดียว ถ้าเข้าผิดห้องให้แจ้งครู</p><label class="field"><span>รหัสห้อง</span><input id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" required></label><p id="jmsg" role="alert"></p><div class="tools"><button class="btn go" id="jok">เข้าห้อง</button></div></form></section>
+<section id="rooms" class="page" hidden></section>
 <section id="manage" class="page" hidden></section>
 <section id="scores" class="page" hidden></section>
 <footer>BoyTUGrader เว็บฝึกเขียนโปรแกรม Python และ C พร้อมตรวจอัตโนมัติ <a href="https://booooy13-hub.github.io/BoyTUGrader/privacy.html">นโยบายความเป็นส่วนตัว</a> <a href="https://booooy13-hub.github.io/BoyTUGrader/terms.html">ข้อกำหนดการใช้งาน</a></footer>
