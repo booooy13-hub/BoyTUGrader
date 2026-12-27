@@ -5,12 +5,14 @@ async function gunzip(b) {
 }
 const FLAGS = ['-std=gnu17', '-O1', '-fno-optimize-sibling-calls', '-fsanitize=integer-divide-by-zero,bounds,null', '-fsanitize-trap=all', '-Wall', '-Wno-unused', '-Wno-main-return-type', '-Wno-error=implicit-function-declaration', '-Wno-error=implicit-int',
   '-fno-caret-diagnostics', '-fno-color-diagnostics', '-lm', '-lc-printscan-long-double', '-Wl,-z,stack-size=33554432', '-Wl,--max-memory=268435456'];
-async function compile(code) {
+// โหมดโต้ตอบ: แสดงข้อความทันทีที่ printf ไม่รอให้ครบบรรทัด เพื่อให้เห็นคำถามก่อนพิมพ์ค่า
+const LIVE = '#include <stdio.h>\n__attribute__((constructor)) static void live(void) { setvbuf(stdout, 0, _IONBF, 0); }\n';
+async function compile(code, live) {
   let log = '';
   const td = new TextDecoder();
   const sink = b => { if (b) log += td.decode(b, {stream: true}); };
   try {
-    const files = await clang.runClang(['clang', 'main.c', '-o', 'main.wasm', ...FLAGS], {'main.c': code}, {stdout: sink, stderr: sink, fetchProgress() {}});
+    const files = await clang.runClang(['clang', 'main.c', ...(live ? ['live.c'] : []), '-o', 'main.wasm', ...FLAGS], {'main.c': code, ...(live && {'live.c': LIVE})}, {stdout: sink, stderr: sink, fetchProgress() {}});
     return {ok: true, wasm: files['main.wasm'], log};
   } catch (e) {
     if (e instanceof clang.Exit) return {ok: false, log};
@@ -34,7 +36,7 @@ onmessage = async ({data: m}) => {
       if (!t.ok) throw Error(t.log);
       postMessage({type: 'ready'});
     } else {
-      postMessage({type: 'done', result: await compile(m.code)});
+      postMessage({type: 'done', result: await compile(m.code, m.live)});
     }
   } catch (e) {
     postMessage({type: m.type === 'init' ? 'fail' : 'crash', error: String(e && e.message || e)});

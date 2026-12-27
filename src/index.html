@@ -28,15 +28,15 @@
   </nav>
   <section id="prob" aria-label="รายละเอียดโจทย์"></section>
   <section id="work" aria-label="เขียนโค้ด">
-    <div id="freehead" hidden><h2>ลองเขียนโค้ด</h2><p>ใช้ลองตัวอย่างหรือทดลองอะไรก็ได้ ไม่มีการตรวจ ไม่มีคะแนน และแยกจากโค้ดในโจทย์</p></div>
-    <div class="tools" id="langs">
+    <div id="freehead" hidden><h2>ลองเขียนโค้ด</h2><p>ใช้ลองตัวอย่างหรือทดลองอะไรก็ได้ ไม่มีคะแนน และแยกจากโค้ดในโจทย์ กดรันได้เลย ถ้าโค้ดรับค่า โปรแกรมจะหยุดรอให้พิมพ์</p></div>
+    <div class="tools">
       <div class="seg" role="group" aria-label="ภาษา"><button type="button" data-lang="python">Python</button><button type="button" data-lang="c">C</button></div>
       <span id="eng" role="status"></span>
     </div>
     <div id="ed"></div>
-    <div class="tools" id="acts"><button class="btn go" id="send" type="button">ส่งตรวจ</button><button class="btn" id="run" type="button">ทดลองรัน</button></div>
+    <div class="tools"><button class="btn go" id="send" type="button">ส่งตรวจ</button><button class="btn" id="run" type="button">ทดลองรัน</button></div>
     <div id="res" aria-live="polite"></div>
-    <details id="trybox"><summary id="trylabel">ข้อมูลเข้าสำหรับทดลองรัน</summary><textarea id="stdin" aria-label="ข้อมูลเข้าสำหรับทดลองรัน" spellcheck="false"></textarea></details>
+    <details id="trybox"><summary>ข้อมูลเข้าสำหรับทดลองรัน</summary><textarea id="stdin" aria-label="ข้อมูลเข้าสำหรับทดลองรัน" spellcheck="false"></textarea></details>
   </section>
 </main>
 <section id="join" class="page" hidden><form id="joinf" class="edit"><h2>ใส่รหัสห้อง</h2><p>ใส่รหัสที่ครูให้ เพื่อให้คะแนนเข้าห้องของตัวเอง ใส่ครั้งเดียว ถ้าเข้าผิดห้องให้แจ้งครู</p><label class="field"><span>รหัสห้อง</span><input id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" required></label><p id="jmsg" role="alert"></p><div class="tools"><button class="btn go" id="jok">เข้าห้อง</button></div></form></section>

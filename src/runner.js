@@ -72,37 +72,37 @@ const Judge = (() => {
   }
 
   const FAILED = {timeout: {status: 'tle', out: '', error: ''}};
-  async function runPython(code, input, limit) {
+  async function runPython(code, input, limit, live) {
     const w = await prepare('python');
-    const r = await w.ask({type: 'run', code, input}, limit);
+    const r = await w.ask({type: 'run', code, input, live}, limit);
     if (r.type === 'done') return r.result;
     w.kill(); delete ready.python; prepare('python').catch(() => {});
     return FAILED[r.type] || {status: 're', out: '', kind: 'crash', error: r.error};
   }
 
   let last = {};
-  async function compileC(code) {
-    if (last.code === code) return last.result;
+  async function compileC(code, live) {
+    if (last.code === code && last.live === live) return last.result;
     const w = await prepare('c');
-    const r = await w.ask({type: 'compile', code});
+    const r = await w.ask({type: 'compile', code, live});
     if (r.type !== 'done') { w.kill(); delete ready.c; throw Error('ตัวคอมไพล์ขัดข้อง: ' + r.error); }
-    last = {code, result: r.result};
+    last = {code, live, result: r.result};
     return r.result;
   }
   let box = null;
-  async function runC(wasm, input, limit) {
+  async function runC(wasm, input, limit, live) {
     if (!box || box.wasm !== wasm) { box?.w.kill(); box = {wasm, w: spawn('run')}; await box.w.ask({type: 'init', wasm}); }
-    const r = await box.w.ask({type: 'run', input}, limit);
+    const r = await box.w.ask({type: 'run', input, live}, limit);
     if (r.type === 'done') return r.result;
     box.w.kill(); box = null;
     return FAILED[r.type] || {status: 're', out: '', kind: 'crash', error: r.error};
   }
 
   // คืนฟังก์ชันรันหนึ่งเคส หรือผลคอมไพล์ผิด
-  async function open(lang, code) {
-    if (lang === 'python') return {run: (i, t) => runPython(code, i, t), log: ''};
-    const c = await compileC(code);
-    return c.ok ? {run: (i, t) => runC(c.wasm, i, t), log: c.log} : {error: c.log};
+  async function open(lang, code, live = false) {
+    if (lang === 'python') return {run: (i, t, s) => runPython(code, i, t, s), log: ''};
+    const c = await compileC(code, live);
+    return c.ok ? {run: (i, t, s) => runC(c.wasm, i, t, s), log: c.log} : {error: c.log};
   }
   const norm = s => s.replace(/\r/g, '').split('\n').map(l => l.trimEnd()).join('\n').trim();
 
@@ -128,5 +128,12 @@ const Judge = (() => {
     if (p.error != null) return {status: 'ce', error: p.error, out: ''};
     return {...await p.run(!input || input.endsWith('\n') ? input : input + '\n', problem.time[lang]), log: p.log};
   }
-  return {prepare, grade, trial, onState: f => listeners.push(f), files: FILES};
+  // รันแบบโต้ตอบ: ได้สถานะ need เมื่อโปรแกรมรอค่าที่ยังไม่มีใน input ให้เรียกซ้ำพร้อมค่าที่เพิ่มแล้ว
+  // เบราว์เซอร์หยุดโปรแกรมรอกลางคันไม่ได้ทุกที่ (โดยเฉพาะไฟล์ออฟไลน์) จึงรันใหม่จากต้นทุกครั้ง
+  async function interact(problem, lang, code, input, live) {
+    const p = await open(lang, code, true);
+    if (p.error != null) return {status: 'ce', error: p.error, out: ''};
+    return {...await p.run(input, problem.time[lang], live), log: p.log};
+  }
+  return {prepare, grade, trial, interact, onState: f => listeners.push(f), files: FILES};
 })();

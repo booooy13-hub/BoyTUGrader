@@ -1,4 +1,4 @@
-// ทดสอบหน้า "ลองเขียนโค้ด" ทั้งเว็บและไฟล์ออฟไลน์: node tests/free.mjs
+// ทดสอบหน้า "ลองเขียนโค้ด" ทั้งเว็บและไฟล์ออฟไลน์: node tests/free.mjs [web|file]
 import {chromium} from 'playwright-core';
 import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {resolve} from 'node:path';
 const T = {html: 'text/html', js: 'text/javascript', css: 'text/css'};
@@ -7,6 +7,7 @@ await new Promise(ok => srv.listen(0, ok));
 const b = await chromium.launch({executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--proxy-server=direct://']});
 let failed = 0;
 for (const [mode, url] of [['web', `http://localhost:${srv.address().port}/`], ['file', 'file://' + resolve('dist/BoyTUGrader.html')]]) {
+  if (process.argv[2] && process.argv[2] !== mode) continue;
   const ok = (n, v, x = '') => { console.log(v ? 'ok' : 'FAILED', mode, n, v ? '' : x); if (!v) failed++; };
   const cx = await b.newContext({viewport: {width: 1360, height: 860}}), p = await cx.newPage();
   if (mode === 'file') await cx.setOffline(true);
@@ -21,24 +22,41 @@ for (const [mode, url] of [['web', `http://localhost:${srv.address().port}/`], [
   await ready('Python');
   ok('starts on a problem', await p.isVisible('#prob') && await p.isVisible('#send') && !await p.isVisible('#freehead') && await p.innerText('#run') === 'ทดลองรัน');
   await type('answer = 1'); await p.click('#free');
-  ok('free page', await p.isVisible('#freehead') && !await p.isVisible('#prob') && !await p.isVisible('#send') && await p.isVisible('#stdin'));
+  ok('free page', await p.isVisible('#freehead') && !await p.isVisible('#prob') && !await p.isVisible('#send') && !await p.isVisible('#stdin'));
   ok('only one item marked', await p.locator('nav [aria-current=true]').count() === 1);
-  ok('starts empty', await code() === '' && await p.inputValue('#stdin') === '');
-  await type('print(24 * 60 * 60)'); let r = await run(); ok('python runs', r.includes('86400'), r);
-  await type('n = input()\nprint("สวัสดี", n)'); r = await run(); ok('missing input explained', r.includes('พิมพ์ค่าในช่องข้อมูลเข้า'), r);
-  await p.fill('#stdin', 'ซู่ซู่'); r = await run(); ok('python input', r.includes('สวัสดี ซู่ซู่'), r);
-  await p.focus('.cm-content'); await p.keyboard.press('Control+Enter'); r = await done(); ok('ctrl+enter runs, never grades', r.includes('สวัสดี') && !r.includes('คะแนน'), r);
+  ok('starts empty', await code() === '');
+  const asks = () => p.locator('#ask').count(), answer = async t => { await p.fill('#ask', t); await p.press('#ask', 'Enter'); return done(); };
+  const screen = () => p.evaluate(() => document.querySelector('.screen')?.textContent);
+  await type('print(24 * 60 * 60)'); let r = await run(); ok('python runs', r.includes('86400') && !await asks(), r);
+  await type('print("เริ่ม")\nn = input("ชื่อ: ")\nprint("สวัสดี", n)\na = int(input())\nprint(a * 2)'); r = await run();
+  ok('runs first, then waits', await screen() === 'เริ่ม\nชื่อ: ' && await p.evaluate(() => document.activeElement.id === 'ask'), await screen());
+  await p.screenshot({path: `shot-ask-${mode}.png`});
+  await answer('ซู่ซู่'); ok('continues to next input', await screen() === 'เริ่ม\nชื่อ: ซู่ซู่\nสวัสดี ซู่ซู่\n' && await asks(), await screen());
+  await answer('21'); ok('finishes', await screen() === 'เริ่ม\nชื่อ: ซู่ซู่\nสวัสดี ซู่ซู่\n21\n42\n' && !await asks(), await screen());
   await p.screenshot({path: `shot-free-${mode}.png`});
+  await type('w, l, h = map(int, input().split())\nprint(w * l * h)'); await run(); r = await answer('2 3 4'); ok('split on one line', r.includes('24'), r);
+  await run(); r = await answer('2'); ok('split with too few values explained', r.includes('ValueError') && r.includes('บรรทัดเดียวกัน'), r);
+  await type('import random\nx = random.randint(1, 10**9)\nprint(x)\ninput()\nprint(x)'); await run(); await answer(''); r = (await screen()).trim().split(/\s+/); ok('random value stays the same', r.length === 2 && r[0] === r[1], r);
+  await type('while True:\n    try:\n        n = int(input("n: "))\n        break\n    except:\n        print("ใหม่")\nprint(n + 1)'); await run(); ok('bare except still waits', await screen() === 'n: ' && await asks(), await screen());
+  await answer('x'); await answer('4'); ok('retry loop', await screen() === 'n: x\nใหม่\nn: 4\n5\n', await screen());
+  await type('import sys\nprint(sum(int(x) for x in sys.stdin))'); await run(); await answer('3'); await answer('4'); await p.click('text=ไม่มีค่าแล้ว'); r = await done(); ok('end of input', (await screen()).endsWith('4\n7\n'), await screen());
+  await type('t = 0\nfor i in range(3): t += int(input())\nprint(t)'); await run(); await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '1\r\n2\r\n3\r\n'); document.getElementById('ask').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); }); await done(); ok('paste many lines', await screen() === '1\n2\n3\n6\n', await screen());
+  await type('print(input())'); await run(); await p.click('#list button:nth-child(2)'); ok('leaving cancels', !await asks()); await p.click('#free');
+  await type('print("ok")'); await p.focus('.cm-content'); await p.keyboard.press('Control+Enter'); r = await done(); ok('ctrl+enter runs, never grades', r.includes('ok') && !r.includes('คะแนน'), r);
   await type('while True: pass'); r = await run(); ok('endless loop stops', r.includes('เกินเวลา'), r); await ready('Python');
   await p.click('[data-lang=c]'); await ready('C'); ok('c template', (await code()).includes('int main'));
-  await p.fill('#stdin', '7 5'); await type('#include <stdio.h>\nint main() {\n    int a, b;\n    scanf("%d %d", &a, &b);\n    printf("%d\\n", a * b);\n    return 0;\n}'); r = await run(); ok('c runs', r.includes('35'), r);
+  await type('#include <stdio.h>\n#include <stdlib.h>\n#include <time.h>\nint main() {\n    int a, b;\n    srand(time(NULL)); int x = rand();\n    printf("a b: ");\n    scanf("%d %d", &a, &b);\n    printf("%d", a * b);\n    scanf("%d", &a);\n    srand(time(NULL)); printf(" %d %d\\n", a, x == rand());\n    return 0;\n}'); await run();
+  ok('c shows prompt and waits', await screen() === 'a b: ' && await asks(), await screen());
+  await answer('7'); ok('c still waits for second value', await screen() === 'a b: 7\n' && await asks(), await screen());
+  await answer('5'); await answer('9'); ok('c finishes', await screen() === 'a b: 7\n5\n359\n 9 1\n', await screen());
   await type('int main() { int a }'); r = await run(); ok('c error', r.includes('แปลไม่ผ่าน'), r);
   ok('no score saved', await saved() === null && (await p.innerText('#total')).startsWith('0/'));
-  await p.reload(); await ready('C'); ok('remembered after reload', await p.isVisible('#freehead') && (await code()).includes('int a }') && await p.inputValue('#stdin') === '7 5');
+  await p.reload(); await ready('C'); ok('remembered after reload', await p.isVisible('#freehead') && (await code()).includes('int a }'));
   await p.click('#list button:nth-child(1)'); await p.click('[data-lang=python]'); await ready('Python');
-  ok('back to problem, answer kept', await code() === 'answer = 1' && await p.isVisible('#prob') && await p.isVisible('#send') && await p.inputValue('#stdin') !== '7 5');
+  ok('back to problem, answer kept', await code() === 'answer = 1' && await p.isVisible('#prob') && await p.isVisible('#send') && await p.isVisible('#trybox') && await p.inputValue('#stdin') !== '');
   await type('print(int(input())+int(input()))'); await p.click('#send'); ok('problem still graded', (await done()).includes('จาก 100 คะแนน'));
-  await p.click('#free');
+  await p.click('#trybox summary'); await p.fill('#stdin', ''); await run(); ok('problem trial asks when input is empty', await asks()); await p.fill('#ask', '2'); await p.press('#ask', 'Enter'); await done(); ok('problem trial continues', (await answer('5')).includes('7'));
+  await p.click('#free'); await type('n = input("ชื่อ: ")'); await run();
   for (const w of [1100, 720, 380]) { await p.setViewportSize({width: w, height: 860}); ok(`no overflow at ${w}`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.screenshot({path: `shot-free-${mode}-${w}.png`}); }
   await cx.close();
 }

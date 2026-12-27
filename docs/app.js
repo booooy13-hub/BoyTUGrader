@@ -14,8 +14,8 @@ const START = {python: '', c: '#include <stdio.h>\n\nint main() {\n    \n    ret
 const LABEL = {ac: 'ผ่าน', wa: 'ผิด', re: 'รันแล้วพัง', tle: 'เกินเวลา', ole: 'พิมพ์เกิน', skip: 'ไม่ได้ตรวจ'};
 const HINT = {
   NameError: 'เรียกใช้ชื่อที่ยังไม่ได้สร้าง ตรวจตัวสะกดและตัวพิมพ์เล็กใหญ่',
-  ValueError: 'แปลงค่าไม่ได้ ตรวจว่ารับข้อมูลทีละบรรทัดตามที่โจทย์กำหนด',
-  EOFError: 'เรียก input() มากกว่าจำนวนบรรทัดที่โจทย์ให้',
+  ValueError: 'ค่าที่ได้ไม่ตรงกับที่โค้ดรับ input() หนึ่งครั้งอ่านหนึ่งบรรทัด ถ้าหลายค่าอยู่ในบรรทัดเดียวกัน ต้องแยกด้วย split()',
+  EOFError: 'เรียก input() มากกว่าจำนวนบรรทัดที่มี ถ้าหลายค่าอยู่ในบรรทัดเดียวกัน ให้เรียก input() ครั้งเดียวแล้วแยกด้วย split()',
   TypeError: 'ใช้ข้อมูลผิดชนิด เช่น นำข้อความไปคำนวณโดยยังไม่แปลงด้วย int()',
   ZeroDivisionError: 'มีการหารด้วยศูนย์', IndexError: 'อ้างตำแหน่งเกินความยาวของข้อมูล',
   IndentationError: 'ย่อหน้าไม่ตรงกัน', SyntaxError: 'เขียนผิดไวยากรณ์ ตรวจวงเล็บ เครื่องหมายคำพูด และเครื่องหมาย :',
@@ -24,15 +24,16 @@ const HINT = {
 };
 // หน้า "ลองเขียนโค้ด" ใช้ช่องเขียนโค้ดเดียวกับโจทย์ แต่ไม่มีการตรวจและไม่มีคะแนน
 const FREE = {id: '*free', samples: [], tests: [], time: {python: 5, c: 5}};
-const FREE_HINT = {
-  ValueError: 'แปลงค่าไม่ได้ ตรวจว่าช่องข้อมูลเข้ามีค่าตรงกับที่โค้ดรับทีละบรรทัด',
-  EOFError: 'โค้ดเรียก input() แต่ข้อมูลเข้าไม่พอ พิมพ์ค่าในช่องข้อมูลเข้า บรรทัดละหนึ่งค่า แล้วกดรันอีกครั้ง',
+const FREE_HINT = {ValueError: 'ค่าที่พิมพ์ไม่ตรงกับที่โค้ดรับ ถ้าโค้ดใช้ split() ให้พิมพ์ทุกค่าในบรรทัดเดียวกัน คั่นด้วยเว้นวรรค ถ้าไม่ใช้ ให้พิมพ์ทีละค่าแล้วกด Enter'};
+const INPUT_HELP = {
+  python: 'input() หนึ่งครั้งรับหนึ่งบรรทัด ถ้าโค้ดใช้ split() ให้พิมพ์ทุกค่าในบรรทัดเดียวกัน คั่นด้วยเว้นวรรค เช่น 2 3 4',
+  c: 'ถ้ามีหลายค่า พิมพ์รวมกันโดยคั่นด้วยเว้นวรรค เช่น 2 3 4 หรือพิมพ์ทีละค่าแล้วกด Enter ก็ได้',
 };
 const getProblems = () => DB.user ? (DB.problems() || []).filter(p => p.published) : PROBLEMS;
 const findProblem = id => id === FREE.id ? FREE : list.find(p => p.id === id) || list[0];
 let list = getProblems(), lang = store.get('lang', 'python'), cur = findProblem(store.get('problem'));
 let best = store.get('best', {}), busy = false, stamp = '';
-const firstInput = () => cur === FREE ? store.get('stdin', '') : (cur?.samples[0] || [''])[0];
+const firstInput = () => (cur?.samples[0] || [''])[0];
 const codeKey = () => `code:${cur.id}:${lang}`;
 
 UI.h = h;
@@ -67,12 +68,9 @@ function showCurrent() {
 }
 function drawProblem() {
   const free = cur === FREE;
-  $('work').hidden = !cur; $('prob').hidden = $('send').hidden = free; $('freehead').hidden = !free;
+  $('work').hidden = !cur; $('prob').hidden = $('send').hidden = $('trybox').hidden = free; $('freehead').hidden = !free;
   $('practice').classList.toggle('free', free);
   $('run').textContent = free ? 'รัน' : 'ทดลองรัน'; $('run').classList.toggle('go', free);
-  $('trylabel').textContent = free ? 'ข้อมูลเข้า' : 'ข้อมูลเข้าสำหรับทดลองรัน';
-  $('stdin').setAttribute('aria-label', $('trylabel').textContent);
-  $('stdin').placeholder = free ? 'ถ้าโค้ดรับค่า ให้พิมพ์ค่าที่นี่ บรรทัดละหนึ่งค่า' : '';
   if (free) return;
   if (!cur) return $('prob').replaceChildren(h('h2', {textContent: 'ยังไม่มีโจทย์'}), h('p', {textContent: DB.loadError || (DB.problems() ? 'ครูยังไม่ได้เผยแพร่โจทย์' : 'กำลังโหลดโจทย์')}));
   $('prob').replaceChildren(
@@ -85,7 +83,6 @@ function drawProblem() {
 }
 function pick(p) {
   if (busy) return;
-  if ((p === FREE) !== (cur === FREE)) $('trybox').open = p === FREE;
   cur = p; $('res').replaceChildren();
   if (!p) { drawList(); return drawProblem(); }
   store.set('problem', p.id); $('stdin').value = firstInput();
@@ -107,10 +104,10 @@ function showState() {
 Judge.onState(s => { states[s.lang] = s; showState(); });
 
 const lineLink = n => n ? h('button', {type: 'button', className: 'link', textContent: `ไปที่บรรทัด ${n}`, onclick: () => editor.goto(n)}) : null;
-function errorNote(title, r) {
+function errorNote(title, r, live) {
   const text = (r.error || '').replace(/^main\.c:/gm, 'บรรทัด ').trim();
   const line = r.line || +(/main\.c:(\d+):\d+: (?:fatal )?error/.exec(r.error || '') || [])[1] || 0;
-  const hint = cur === FREE && FREE_HINT[r.kind] || HINT[r.kind];
+  const hint = live && FREE_HINT[r.kind] || HINT[r.kind];
   return h('div', {className: 'note bad'}, h('h3', {textContent: title}), hint ? h('p', {textContent: hint}) : null, text ? h('pre', {textContent: text}) : null, lineLink(line));
 }
 const warnNote = log => log && log.trim() ? h('details', {}, h('summary', {textContent: 'คำเตือนจากตัวคอมไพล์'}), h('pre', {textContent: log.replace(/^main\.c:/gm, 'บรรทัด ').trim()})) : null;
@@ -151,6 +148,7 @@ function submit() {
 }
 function trial() {
   if (busy || empty()) return;
+  if (cur === FREE || !$('stdin').value.trim()) return interact();
   $('trybox').open = true;
   return work('กำลังรัน', async () => {
     const r = await Judge.trial(cur, lang, editor.get(), $('stdin').value);
@@ -161,6 +159,41 @@ function trial() {
     const w = warnNote(r.log); if (w) kids.push(w);
     $('res').replaceChildren(...kids);
   });
+}
+// รันก่อน แล้วหยุดถามเมื่อโปรแกรมรับค่า ใช้ในหน้าลองเขียนโค้ด และในโจทย์เมื่อไม่ได้ใส่ข้อมูลเข้าไว้
+function interact() {
+  const p = cur, l = lang, code = editor.get(), typed = [], marks = [];
+  const live = {eof: false, seed: Math.random() * 2 ** 31 | 0, now: Math.floor(Date.now() / 1000) * 1000};
+  const screen = out => {
+    const pre = h('pre', {className: 'screen'});
+    let from = 0;
+    typed.forEach((t, i) => { pre.append(out.slice(from, marks[i]), h('b', {textContent: t + '\n'})); from = marks[i]; });
+    const rest = out.slice(from);
+    pre.append(rest.length > 20000 ? rest.slice(0, 20000) + '\n(ตัดส่วนที่เหลือ)' : rest);
+    return pre;
+  };
+  const step = () => work('กำลังรัน', async () => {
+    const r = await Judge.interact(p, l, code, typed.map(t => t + '\n').join(''), live), wait = r.status === 'need', kids = [];
+    const box = h('div', {className: 'note'}, h('h3', {textContent: wait ? 'โปรแกรมกำลังรอค่า' : 'ผลลัพธ์'}));
+    if (r.out || typed.length) box.append(screen(r.out)); else if (r.status === 'ok') box.append(h('pre', {textContent: '(ไม่มีผลลัพธ์)'}));
+    if (wait) {
+      const i = h('input', {id: 'ask', autocomplete: 'off', spellcheck: false, placeholder: 'พิมพ์ค่าแล้วกด Enter'});
+      i.setAttribute('aria-label', 'ค่าที่โปรแกรมรอรับ'); i.setAttribute('autocapitalize', 'off'); i.setAttribute('enterkeyhint', 'send');
+      const send = lines => { if (busy) return; for (const t of lines) { marks.push(r.out.length); typed.push(t); } step(); };
+      // วางหลายบรรทัดพร้อมกันได้ เช่น คัดลอกข้อมูลเข้าจากโจทย์
+      i.onpaste = e => { const t = e.clipboardData.getData('text').replace(/\r/g, ''); if (/\n./s.test(t)) { e.preventDefault(); send((i.value + t).replace(/\n+$/, '').split('\n')); } };
+      const f = h('form', {className: 'ask', onsubmit: e => { e.preventDefault(); send([i.value]); }}, i, h('button', {className: 'btn go', textContent: 'ส่งค่า'}));
+      box.append(f, h('p', {className: 'tip', textContent: INPUT_HELP[l]}),
+        typed.length ? h('button', {type: 'button', className: 'link tip', textContent: 'ไม่มีค่าแล้ว (จบข้อมูลเข้า)', onclick: () => { if (!busy) { live.eof = true; step(); } }}) : '');
+    }
+    if (r.out || typed.length || wait || r.status === 'ok') kids.push(box);
+    if (r.status === 'tle' || r.status === 'ole') kids.push(h('div', {className: 'note bad'}, h('h3', {textContent: r.status === 'tle' ? 'เกินเวลา โปรแกรมทำงานไม่จบ' : 'พิมพ์ผลลัพธ์มากเกินไป'})));
+    if (r.status === 're' || r.status === 'ce') kids.push(errorNote(r.status === 'ce' ? 'โค้ดยังแปลไม่ผ่าน' : 'โปรแกรมพังระหว่างรัน', r, true));
+    const w = warnNote(r.log); if (w && !wait) kids.push(w);
+    $('res').replaceChildren(...kids);
+    if (wait) $('ask').focus();
+  });
+  return step();
 }
 async function copy() {
   const d = new Date(), rows = list.map((p, i) => `${i + 1}. ${p.title}: ${best[p.id] ? `${best[p.id].score} (${LANG[best[p.id].lang]})` : 'ยังไม่ส่ง'}`);
@@ -204,7 +237,7 @@ if (!OFFLINE_FILE && 'serviceWorker' in navigator && location.protocol.startsWit
   followUpdates(navigator.serviceWorker);
 
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
-$('free').onclick = () => pick(FREE); $('stdin').oninput = e => { if (cur === FREE) store.set('stdin', e.target.value); };
+$('free').onclick = () => pick(FREE);
 $('send').onclick = submit; $('run').onclick = trial; $('copy').onclick = copy;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 

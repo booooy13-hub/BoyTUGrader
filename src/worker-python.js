@@ -6,14 +6,38 @@ self.importScripts = () => { throw Error('unused'); };
 const HARNESS = `
 import io, sys, json, time, traceback
 class _Limit(BaseException): pass
+class _NeedInput(BaseException): pass
+# โหมดโต้ตอบ: เมื่อข้อมูลเข้าหมด ให้หยุดโปรแกรมตรงจุดที่รับค่า แล้วรันใหม่เมื่อผู้ใช้พิมพ์ค่าเพิ่ม
+class _Live(io.RawIOBase):
+    def __init__(self, data, eof, out): self.data, self.eof, self.out, self.at = data, eof, out, None
+    def readable(self): return True
+    def readinto(self, b):
+        n = min(len(b), len(self.data))
+        if n:
+            b[:n] = self.data[:n]; self.data = self.data[n:]
+            return n
+        if self.eof: return 0
+        if self.at is None: self.at = self.out.tell()
+        # except: ของนักเรียนดักได้ทุกอย่าง จึงหยุดซ้ำที่บรรทัดถัดไปจนออกจากโปรแกรม
+        f = sys._getframe(1)
+        while f:
+            if f.f_code.co_filename == 'main.py': f.f_trace = _stop
+            f = f.f_back
+        sys.settrace(_stop)
+        raise _NeedInput()
+def _stop(frame, event, arg):
+    if frame.f_code.co_filename == 'main.py': raise _NeedInput()
 class _Cap(io.BytesIO):
     def write(self, b):
         if self.tell() + len(b) > 1000000: raise _Limit()
         return super().write(b)
-def _run(src, data):
-    raw = _Cap()
+def _run(src, data, live=None):
+    raw = _Cap(); feed = None
     old = sys.stdin, sys.stdout, sys.stderr
-    sys.stdin = io.TextIOWrapper(io.BytesIO(data.encode()), encoding='utf-8')
+    if live:
+        live = json.loads(live); feed = _Live(data.encode(), live['eof'], raw)
+        import random; random.seed(live['seed'])
+    sys.stdin = io.TextIOWrapper(io.BufferedReader(feed) if feed else io.BytesIO(data.encode()), encoding='utf-8')
     sys.stdout = out = io.TextIOWrapper(raw, encoding='utf-8', newline='\\n', write_through=True)
     err = io.StringIO(); sys.stderr = err
     sys.argv = ['main.py']; sys.setrecursionlimit(1000)
@@ -25,6 +49,7 @@ def _run(src, data):
         if e.code not in (None, 0): r.update(status='re', error='sys.exit(%r)' % (e.code,), kind='SystemExit')
     except _Limit:
         r.update(status='ole')
+    except _NeedInput: pass
     except BaseException as e:
         line = 0
         if isinstance(e, SyntaxError) and e.filename == 'main.py': line = e.lineno or 0
@@ -34,9 +59,13 @@ def _run(src, data):
         compile_error = isinstance(e, SyntaxError) and e.filename == 'main.py'
         r.update(status='ce' if compile_error else 're', kind=type(e).__name__, line=line,
                  error=''.join(traceback.format_exception_only(e)).strip())
+    sys.settrace(None)
     r['ms'] = (time.perf_counter() - t) * 1000
     sys.stdin, sys.stdout, sys.stderr = old
-    r['out'] = raw.getvalue().decode('utf-8', 'replace')
+    data = raw.getvalue()
+    if feed and feed.at is not None:
+        data = data[:feed.at]; r.update(status='need', error='', kind='', line=0)
+    r['out'] = data.decode('utf-8', 'replace')
     r['stderr'] = err.getvalue()[:4000]
     return json.dumps(r)
 _run
@@ -64,7 +93,7 @@ onmessage = async ({data: m}) => {
       postMessage({type: 'ready'});
     } else if (m.type === 'run') {
       postMessage({type: 'start'});
-      postMessage({type: 'done', result: JSON.parse(run(m.code, m.input))});
+      postMessage({type: 'done', result: JSON.parse(run(m.code, m.input, m.live && JSON.stringify(m.live)))});
     }
   } catch (e) {
     postMessage({type: m.type === 'init' ? 'fail' : 'crash', error: String(e && e.message || e)});

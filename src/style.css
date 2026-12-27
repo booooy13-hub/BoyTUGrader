@@ -50,17 +50,15 @@ pre{font-variant-ligatures:none;font:15px/1.5 var(--mono);white-space:pre-wrap;o
 .pair{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .link{border:0;background:none;padding:4px 0;min-height:32px;text-decoration:underline;font-weight:600;justify-self:start}
 details summary{cursor:pointer;padding:9px 0;font-weight:600}
-textarea::placeholder{color:var(--mute);opacity:1;font-family:Anuphan,Tahoma,sans-serif}
+.ask input::placeholder{color:var(--mute);opacity:1;font-family:Anuphan,Tahoma,sans-serif}
 textarea{width:100%;min-height:92px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font:16px/1.5 var(--mono)}
-/* หน้าลองเขียนโค้ด: ช่องข้อมูลเข้าอยู่ข้างช่องเขียนโค้ด ผลลัพธ์อยู่ใต้ปุ่มรัน */
-.free #work{grid-column:2/-1;border-left:1px solid var(--line);min-height:calc(100vh - 68px);align-content:start;grid-template:"head head" "langs try" "ed try" "acts acts" "res res"/minmax(0,2fr) minmax(0,1fr);column-gap:20px}
-#freehead{grid-area:head}.free #langs{grid-area:langs}.free #ed{grid-area:ed}.free #acts{grid-area:acts}.free #res{grid-area:res}.free #trybox{grid-area:try}
-.free #trybox summary{height:44px;padding:9px 0}.free #stdin{display:block;margin-top:14px;height:calc(clamp(260px,42vh,460px) + 3px);resize:none}
+.free #work{grid-column:2/-1;border-left:1px solid var(--line);min-height:calc(100vh - 68px);align-content:start}
+.screen b{color:var(--pink);font-weight:400}.ask{display:flex;gap:10px}.ask input{flex:1;height:44px;padding:0 12px;border:1.5px solid var(--pink);border-radius:8px;background:var(--bg);font:16px/1.5 var(--mono)}.tip{font-size:14px;color:var(--mute)}
 @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr)}
 nav{padding:10px 16px;border-bottom:1px solid var(--line)}#list{display:flex;gap:6px;overflow-x:auto}#list button{flex:none}
 #sum{border:0;margin:0;padding:4px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#sum strong{display:inline;font-size:20px}#sum .btn{width:auto;margin:0 0 0 auto}
 #prob{border:0;min-height:0;padding:16px 16px 8px}#work{padding:12px 16px 40px}
-.free #work{grid-column:auto;border:0;min-height:0;grid-template:"head" "langs" "ed" "try" "acts" "res"/minmax(0,1fr)}.free #stdin{margin-top:0;height:120px}#free{justify-self:start;margin:0}}
+.free #work{grid-column:auto;border:0;min-height:0}#free{justify-self:start;margin:0}}
 @media(max-width:560px){header label{margin:0;width:100%}header input{flex:1}.pair{grid-template-columns:1fr}.tools .btn{flex:1}}
 [hidden]{display:none!important}
 header h1,header h1 a{color:var(--pink);text-decoration:none}.btn.go:hover{background:#ffa3cf}

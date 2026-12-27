@@ -1,10 +1,13 @@
 // รันโปรแกรม C ที่คอมไพล์แล้ว (WASI แบบย่อ: มีแค่ stdin, stdout, stderr)
 class Exit { constructor(code) { this.code = code; } }
 class Limit {}
+class NeedInput {}
 let module;
-function execute(input) {
+// live คือโหมดโต้ตอบ: หยุดเมื่อข้อมูลเข้าหมด ค่าสุ่มและเวลาเริ่มเหมือนเดิมทุกรอบที่รันซ้ำ
+function execute(input, live) {
   const stdin = new TextEncoder().encode(input), out = [], err = [];
-  let pos = 0, size = 0, mem;
+  let pos = 0, size = 0, mem, seed = live?.seed;
+  const began = performance.now();
   const dv = () => new DataView(mem.buffer);
   const wasi = {
     args_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
@@ -20,6 +23,7 @@ function execute(input) {
     },
     fd_read(fd, iov, n, got) {
       if (fd !== 0) return 8;
+      if (live && !live.eof && pos >= stdin.length) throw new NeedInput();
       let total = 0;
       for (let i = 0; i < n; i++) {
         const p = dv().getUint32(iov + i * 8, true), len = dv().getUint32(iov + i * 8 + 4, true);
@@ -45,10 +49,15 @@ function execute(input) {
       return 0;
     },
     clock_time_get(id, prec, p) {
-      dv().setBigUint64(p, BigInt(Math.round((id === 0 ? Date.now() : performance.now()) * 1e6)), true);
+      dv().setBigUint64(p, BigInt(Math.round((id !== 0 ? performance.now() : live ? live.now + performance.now() - began : Date.now()) * 1e6)), true);
       return 0;
     },
     random_get(p, n) {
+      if (live) {
+        const b = new Uint8Array(mem.buffer, p, n);
+        for (let i = 0; i < n; i++) { seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; b[i] = seed >>> 16; }
+        return 0;
+      }
       for (let i = 0; i < n; i += 65536) crypto.getRandomValues(new Uint8Array(mem.buffer, p + i, Math.min(65536, n - i)));
       return 0;
     },
@@ -63,6 +72,7 @@ function execute(input) {
   } catch (e) {
     if (e instanceof Exit) { if (e.code) Object.assign(r, {status: 're', kind: 'exit', error: 'โปรแกรมจบด้วยรหัส ' + e.code}); }
     else if (e instanceof Limit) r.status = 'ole';
+    else if (e instanceof NeedInput) r.status = 'need';
     else Object.assign(r, {status: 're', kind: /call stack/.test(e.message) ? 'RecursionError' : 'trap', error: String(e.message)});
   }
   r.ms = performance.now() - t;
@@ -72,6 +82,6 @@ function execute(input) {
 onmessage = async ({data: m}) => {
   try {
     if (m.type === 'init') { module = await WebAssembly.compile(m.wasm); postMessage({type: 'ready'}); }
-    else { postMessage({type: 'start'}); postMessage({type: 'done', result: await execute(m.input)}); }
+    else { postMessage({type: 'start'}); postMessage({type: 'done', result: await execute(m.input, m.live)}); }
   } catch (e) { postMessage({type: 'crash', error: String(e && e.message || e)}); }
 };
