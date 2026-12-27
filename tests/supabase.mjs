@@ -8,6 +8,7 @@ const h=b64({alg:'HS256',typ:'JWT'})+'.'+b64({role:'anon',exp:4e9}),KEY=h+'.'+cr
 const T={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css'};let up=true;
 http.createServer(async(q,r)=>{
  const m=/^\/(auth|rest)\/v1(\/.*)/.exec(q.url);
+ if(m&&m[2]==='/settings'){r.writeHead(200,{'content-type':'application/json'});return r.end('{"external":{"google":true}}')}
  if(m){const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};if(q.method==='OPTIONS'){r.writeHead(204,cors);return r.end()}
   const x=http.request({port:m[1]==='auth'?9999:3000,host:'127.0.0.1',path:m[2],method:q.method,headers:{...q.headers,host:'localhost'}},y=>{r.writeHead(y.statusCode,y.headers);y.pipe(r)});x.on('error',()=>{r.writeHead(502);r.end()});return q.pipe(x)}
  try{const p=q.url.split('?')[0].replace(/^\/$/,'/index.html');let b=await readFile('docs'+p);if(p==='/config.js')b=String(b).replace(/globalThis.SUPABASE=\{.*?\}/,()=>`globalThis.SUPABASE=${JSON.stringify({url:URL_,key:KEY})}`);r.writeHead(200,{'content-type':T[p.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end()}
@@ -42,6 +43,7 @@ const code=(p,s)=>p.evaluate(s=>{const c=document.querySelector('.cm-content');c
 const send=async(p,s)=>{await code(p,s);await p.click('#send');await p.waitForFunction(()=>!document.getElementById('send').disabled,null,{timeout:60000})};
 const until=(p,f,a)=>p.waitForFunction(f,a,{timeout:20000});
 const [tc,t]=await open();
+await until(t,()=>!document.getElementById('login').hidden);
 ok('guest sees login button and 3 problems',await t.isVisible('#login')&&await t.locator('#list button').count()===3);
 await login(t,T1.email);await until(t,()=>DB.teacher&&DB.problems());ok('teacher tabs shown',await t.isVisible('#views'));
 await t.click('[data-view=manage]');await t.click('text=เพิ่มโจทย์');

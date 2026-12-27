@@ -8,7 +8,7 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(ROOT + k))
 const write = (k, v) => { try { v === null ? localStorage.removeItem(ROOT + k) : localStorage.setItem(ROOT + k, JSON.stringify(v)); return true; } catch { return false; } };
 const client = enabled ? createClient(url, key, {auth: {flowType: 'pkce', storageKey: ROOT + 'auth'}}) : null;
 
-let user = enabled ? read('user', null) : null, listeners = [], syncing = null, loadError = '';
+let user = enabled ? read('user', null) : null, listeners = [], syncing = null, loadError = '', ready = false;
 const mine = k => `u:${user.id}:${k}`;
 const changed = () => listeners.forEach(f => f());
 const uuid = () => crypto.randomUUID();
@@ -70,6 +70,8 @@ globalThis.DB = {
   enabled, onChange: f => listeners.push(f), client,
   get user() { return user; },
   get teacher() { return user?.role === 'teacher'; },
+  // แสดงปุ่มล็อกอินเมื่อเปิดผู้ให้บริการ Google ใน Supabase แล้วเท่านั้น
+  get canLogin() { return ready; },
   get loadError() { return loadError; },
   // โจทย์จากฐานข้อมูลที่เก็บในเครื่อง, null คือยังไม่เคยโหลด
   problems: () => user ? read(mine('problems'), null) : null,
@@ -84,6 +86,7 @@ globalThis.DB = {
     });
     addEventListener('online', () => refresh());
     setInterval(sync, 60000);
+    fetch(url + '/auth/v1/settings', {headers: {apikey: key}}).then(r => r.json()).then(s => { ready = !!s.external?.google; changed(); }).catch(() => {});
     await refresh();
   },
   refresh, logout,

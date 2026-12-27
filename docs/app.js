@@ -169,7 +169,7 @@ $('who').onclick = async () => { const n = await UI.dialog('ชื่อที�
 // วาดใหม่เมื่อบัญชีหรือโจทย์เปลี่ยน โดยไม่แตะโค้ดที่กำลังพิมพ์ถ้าโจทย์ข้อเดิมยังเหมือนเดิม
 function account() {
   const u = DB.user;
-  $('guest').hidden = !!u; $('acct').hidden = !u; $('login').hidden = !!u || !DB.enabled; $('views').hidden = !DB.teacher;
+  $('guest').hidden = !!u; $('acct').hidden = !u; $('login').hidden = !!u || !DB.canLogin; $('views').hidden = !DB.teacher;
   if (u) $('who').textContent = u.name || u.email;
   net();
   if (!DB.teacher && $('practice').hidden) { UI.leave = null; UI.view('practice'); }

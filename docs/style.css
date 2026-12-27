@@ -74,3 +74,5 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin
 #detail{display:grid;gap:6px}#detail pre{background:var(--soft);border-radius:8px;padding:12px 14px}
 dialog{border:0;border-radius:12px;padding:24px;max-width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog form{display:grid;gap:14px}
 @media(max-width:560px){.two{grid-template-columns:1fr}#acct{margin:0}}
+footer{border-top:1px solid var(--line);padding:16px 20px 28px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 18px}a{color:inherit}
+.doc{max-width:720px;margin:auto;padding:28px 20px 48px}.doc h1{font-size:clamp(28px,4vw,36px);margin-bottom:14px}.doc h2{font-size:20px;margin:26px 0 6px}.doc p+p{margin-top:10px}.doc ul{padding-left:22px}.doc li{margin:4px 0}
