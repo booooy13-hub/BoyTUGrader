@@ -12,9 +12,13 @@
 <header>
   <h1>BoyTUGrader</h1>
   <p id="net" role="status"></p>
-  <label for="name">ชื่อนักเรียน <input id="name" autocomplete="off" maxlength="60" placeholder="พิมพ์ชื่อ"></label>
+  <div id="views" class="tabs" role="group" aria-label="หน้า" hidden><button type="button" data-view="practice">ฝึกทำโจทย์</button><button type="button" data-view="manage">จัดการโจทย์</button><button type="button" data-view="scores">คะแนนนักเรียน</button></div>
+  <label for="name" id="guest">ชื่อนักเรียน <input id="name" autocomplete="off" maxlength="60" placeholder="พิมพ์ชื่อ"></label>
+  <div id="acct" hidden><button type="button" class="link" id="who" title="แก้ชื่อ"></button><button type="button" class="btn" id="logout">ออกจากระบบ</button></div>
+  <button type="button" class="btn go" id="login" hidden>เข้าสู่ระบบด้วย Google</button>
 </header>
-<main>
+<p id="notice" role="alert" hidden></p>
+<main id="practice">
   <nav aria-label="โจทย์">
     <div id="list"></div>
     <div id="sum"><span>คะแนนรวม</span><strong id="total"></strong><button class="btn" id="copy" type="button">คัดลอกผลคะแนน</button></div>
@@ -31,8 +35,13 @@
     <details id="trybox"><summary>ข้อมูลเข้าสำหรับทดลองรัน</summary><textarea id="stdin" aria-label="ข้อมูลเข้าสำหรับทดลองรัน" spellcheck="false"></textarea></details>
   </section>
 </main>
+<section id="manage" class="page" hidden></section>
+<section id="scores" class="page" hidden></section>
+<dialog id="dlg"><form method="dialog"><h3 id="dlgt"></h3><p id="dlgp"></p><input id="dlgi" maxlength="100" aria-labelledby="dlgt"><div class="tools"><button class="btn go" value="ok" id="dlgok"></button><button class="btn" value="" formnovalidate>ยกเลิก</button></div></form></dialog>
 <script src="config.js"></script>
 <script src="editor.js"></script>
+<script src="db.js"></script>
+<script src="teacher.js"></script>
 <script src="problems.js"></script>
 <script src="runner.js"></script>
 <script src="app.js"></script>

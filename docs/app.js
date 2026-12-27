@@ -1,10 +1,13 @@
+// ส่วนกลางที่หน้าครูใช้ด้วย
+const UI = {};
 {
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const KEY = 'boytugrader:';
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} },
+  // แต่ละบัญชีเก็บโค้ดและคะแนนแยกกัน เผื่อใช้คอมเครื่องเดียวกันหลายคน
+  get(k, d) { try { return JSON.parse(localStorage.getItem(KEY + DB.prefix() + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(KEY + DB.prefix() + k, JSON.stringify(v)); } catch {} },
 };
 const LANG = {python: 'Python', c: 'C'};
 const START = {python: '', c: '#include <stdio.h>\n\nint main() {\n    \n    return 0;\n}\n'};
@@ -19,41 +22,55 @@ const HINT = {
   RecursionError: 'ฟังก์ชันเรียกตัวเองไม่สิ้นสุด', trap: 'โปรแกรมหยุดกลางคัน เช่น หารด้วยศูนย์ หรืออ้างตำแหน่งเกินขนาดของอาร์เรย์',
   exit: 'main ควรจบด้วย return 0;',
 };
-let lang = store.get('lang', 'python'), cur = PROBLEMS.find(p => p.id === store.get('problem')) || PROBLEMS[0];
-let best = store.get('best', {}), busy = false;
+const getProblems = () => DB.user ? (DB.problems() || []).filter(p => p.published) : PROBLEMS;
+let list = getProblems(), lang = store.get('lang', 'python'), cur = list.find(p => p.id === store.get('problem')) || list[0];
+let best = store.get('best', {}), busy = false, stamp = '';
 const codeKey = () => `code:${cur.id}:${lang}`;
 
-const editor = makeEditor($('ed'), {onChange: c => store.set(codeKey(), c), onRun: () => submit()});
+UI.h = h;
+UI.dialog = (title, text, ok, value) => new Promise(res => {
+  const d = $('dlg');
+  $('dlgt').textContent = title; $('dlgp').textContent = text; $('dlgok').textContent = ok;
+  $('dlgi').hidden = value == null; $('dlgi').value = value ?? '';
+  d.returnValue = ''; d.onclose = () => res(d.returnValue === 'ok' && (value == null || $('dlgi').value.trim()));
+  d.showModal();
+});
+
+const editor = makeEditor($('ed'), {onChange: c => cur && store.set(codeKey(), c), onRun: () => submit()});
 const loadCode = () => editor.load(store.get(codeKey(), START[lang]), lang);
 
 function drawList() {
-  $('list').replaceChildren(...PROBLEMS.map((p, i) => {
+  $('list').replaceChildren(...list.map((p, i) => {
     const b = h('button', {type: 'button', onclick: () => pick(p)}, h('span', {textContent: `${i + 1}. ${p.title}`}), h('b', {textContent: best[p.id] ? best[p.id].score : ''}));
     b.setAttribute('aria-current', p === cur);
     if (best[p.id]) b.setAttribute('aria-label', `${p.title} ได้ ${best[p.id].score} คะแนน`);
     return b;
   }));
-  $('total').textContent = `${PROBLEMS.reduce((s, p) => s + (best[p.id]?.score || 0), 0)}/${PROBLEMS.length * 100}`;
+  $('total').textContent = `${list.reduce((s, p) => s + (best[p.id]?.score || 0), 0)}/${list.length * 100}`;
 }
 function drawProblem() {
+  $('work').hidden = !cur;
+  if (!cur) return $('prob').replaceChildren(h('h2', {textContent: 'ยังไม่มีโจทย์'}), h('p', {textContent: DB.loadError || (DB.problems() ? 'ครูยังไม่ได้เผยแพร่โจทย์' : 'กำลังโหลดโจทย์')}));
   $('prob').replaceChildren(
     h('h2', {textContent: cur.title}), h('p', {textContent: cur.text}),
     h('div', {}, h('h3', {textContent: 'ข้อมูลเข้า'}), h('p', {textContent: cur.input})),
     h('div', {}, h('h3', {textContent: 'ข้อมูลออก'}), h('p', {textContent: cur.output})),
-    h('h3', {textContent: 'ตัวอย่าง'}),
+    cur.samples.length ? h('h3', {textContent: 'ตัวอย่าง'}) : '',
     ...cur.samples.map(([i, o]) => h('div', {className: 'sample'}, h('div', {}, h('span', {textContent: 'ข้อมูลเข้า'}), h('pre', {textContent: i})), h('div', {}, h('span', {textContent: 'ข้อมูลออก'}), h('pre', {textContent: o})))),
     h('p', {textContent: `ตรวจทั้งหมด ${cur.samples.length + cur.tests.length} เคส เวลาไม่เกิน ${cur.time[lang]} วินาทีต่อเคส`}));
 }
 function pick(p) {
   if (busy) return;
-  cur = p; store.set('problem', p.id); $('res').replaceChildren(); $('stdin').value = p.samples[0][0];
+  cur = p; $('res').replaceChildren();
+  if (!p) { drawList(); return drawProblem(); }
+  store.set('problem', p.id); $('stdin').value = (p.samples[0] || [''])[0];
   drawList(); drawProblem(); loadCode();
 }
 function setLang(l) {
   if (busy) return;
   lang = l; store.set('lang', l); $('res').replaceChildren();
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
-  drawProblem(); loadCode(); showState(); Judge.prepare(l).catch(() => {});
+  drawProblem(); if (cur) loadCode(); showState(); Judge.prepare(l).catch(() => {});
 }
 const states = {};
 function showState() {
@@ -99,9 +116,10 @@ function submit() {
   if (busy || empty()) return;
   const p = cur, l = lang, total = p.samples.length + p.tests.length;
   return work(lang === 'c' ? 'กำลังคอมไพล์และตรวจ' : 'กำลังตรวจ', async () => {
-    const g = await Judge.grade(p, l, editor.get(), list => $('res').replaceChildren(h('p', {textContent: `กำลังตรวจเคส ${Math.min(list.length + 1, total)} จาก ${total}`}), cells(list, total)));
+    const sent = editor.get(), g = await Judge.grade(p, l, sent, list => $('res').replaceChildren(h('p', {textContent: `กำลังตรวจเคส ${Math.min(list.length + 1, total)} จาก ${total}`}), cells(list, total)));
     if (!best[p.id] || g.score > best[p.id].score) { best[p.id] = {score: g.score, lang: l, at: Date.now()}; store.set('best', best); }
     drawList(); showGrade(g);
+    if (DB.user) DB.submit({problem_id: p.id, lang: l, code: sent, passed: g.passed, total: g.total, score: g.score});
   });
 }
 function trial() {
@@ -118,8 +136,8 @@ function trial() {
   });
 }
 async function copy() {
-  const d = new Date(), rows = PROBLEMS.map((p, i) => `${i + 1}. ${p.title}: ${best[p.id] ? `${best[p.id].score} (${LANG[best[p.id].lang]})` : 'ยังไม่ส่ง'}`);
-  const text = [`BoyTUGrader ${d.toLocaleDateString('th-TH')}`, `ชื่อ: ${$('name').value || '-'}`, ...rows, `รวม ${$('total').textContent}`].join('\n');
+  const d = new Date(), rows = list.map((p, i) => `${i + 1}. ${p.title}: ${best[p.id] ? `${best[p.id].score} (${LANG[best[p.id].lang]})` : 'ยังไม่ส่ง'}`);
+  const text = [`BoyTUGrader ${d.toLocaleDateString('th-TH')}`, `ชื่อ: ${DB.user?.name || $('name').value || '-'}`, ...rows, `รวม ${$('total').textContent}`].join('\n');
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch {
     const t = h('textarea', {value: text}); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
@@ -127,7 +145,7 @@ async function copy() {
   $('copy').textContent = ok ? 'คัดลอกแล้ว' : 'คัดลอกไม่สำเร็จ'; setTimeout(() => $('copy').textContent = 'คัดลอกผลคะแนน', 2000);
 }
 let cached = OFFLINE_FILE;
-const net = () => $('net').textContent = OFFLINE_FILE ? 'ใช้ได้โดยไม่ต้องต่อเน็ต' : cached ? (navigator.onLine ? 'ออนไลน์ และพร้อมใช้ตอนไม่มีเน็ต' : 'ออฟไลน์ ใช้งานได้ตามปกติ') : 'ออนไลน์';
+const net = () => $('net').textContent = DB.waiting() ? `รอส่งงาน ${DB.waiting()} รายการเมื่อมีเน็ต` : OFFLINE_FILE ? 'ใช้ได้โดยไม่ต้องต่อเน็ต' : cached ? (navigator.onLine ? 'ออนไลน์ และพร้อมใช้ตอนไม่มีเน็ต' : 'ออฟไลน์ ใช้งานได้ตามปกติ') : 'ออนไลน์';
 addEventListener('online', net); addEventListener('offline', net);
 if (!OFFLINE_FILE && 'serviceWorker' in navigator && location.protocol.startsWith('http'))
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { cached = true; net(); }).catch(() => {});
@@ -135,5 +153,35 @@ if (!OFFLINE_FILE && 'serviceWorker' in navigator && location.protocol.startsWit
 $('name').value = store.get('name', ''); $('name').oninput = e => store.set('name', e.target.value);
 $('send').onclick = submit; $('run').onclick = trial; $('copy').onclick = copy;
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
-net(); pick(cur); setLang(lang);
+
+UI.view = async v => {
+  if (UI.leave && !await UI.leave()) return;
+  if (busy) return;
+  for (const n of ['practice', 'manage', 'scores']) $(n).hidden = n !== v;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  if (v === 'manage') Teacher.manage(); else if (v === 'scores') Teacher.scores();
+};
+UI.fail = e => { $('notice').hidden = !e; $('notice').textContent = e ? `ทำรายการไม่สำเร็จ ${navigator.onLine ? '' : 'เพราะไม่มีเน็ต '}(${e.message || e})` : ''; };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => UI.view(b.dataset.view));
+$('login').onclick = () => DB.login().catch(UI.fail);
+$('logout').onclick = async () => { if (!UI.leave || await UI.leave()) DB.logout(); };
+$('who').onclick = async () => { const n = await UI.dialog('ชื่อที่ครูเห็น', 'ใช้ชื่อและนามสกุลจริง', 'บันทึก', DB.user.name); if (n) DB.rename(n).then(() => UI.fail(), UI.fail); };
+// วาดใหม่เมื่อบัญชีหรือโจทย์เปลี่ยน โดยไม่แตะโค้ดที่กำลังพิมพ์ถ้าโจทย์ข้อเดิมยังเหมือนเดิม
+function account() {
+  const u = DB.user;
+  $('guest').hidden = !!u; $('acct').hidden = !u; $('login').hidden = !!u || !DB.enabled; $('views').hidden = !DB.teacher;
+  if (u) $('who').textContent = u.name || u.email;
+  net();
+  if (!DB.teacher && $('practice').hidden) { UI.leave = null; UI.view('practice'); }
+  const next = getProblems(), s = JSON.stringify([u?.id, next, DB.loadError]);
+  best = store.get('best', {});
+  if (s === stamp || busy) return drawList();
+  const same = stamp && JSON.parse(stamp)[0] === u?.id, old = cur;
+  stamp = s; list = next;
+  const now = list.find(p => p.id === (same && old ? old.id : store.get('problem'))) || list[0];
+  if (same && old && now && old.id === now.id) { cur = now; drawList(); drawProblem(); } else pick(now);
+}
+DB.onChange(account);
+account(); setLang(lang); UI.view('practice');
+DB.start().catch(UI.fail);
 }

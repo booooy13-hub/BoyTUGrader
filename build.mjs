@@ -35,8 +35,10 @@ const face = (fam, w, p, r) => `@font-face{font-family:${fam};font-weight:${w};s
 const fonts = [400, 600].flatMap(w => [face('Anuphan', w, `anuphan/files/anuphan-latin-${w}-normal.woff2`), face('Anuphan', w, `anuphan/files/anuphan-thai-${w}-normal.woff2`, THAI)])
   .concat(face('"JetBrains Mono"', 400, 'jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2')).join('\n');
 const editor = buildSync({entryPoints: ['src/editor.js'], bundle: true, minify: true, write: false, format: 'iife'}).outputFiles[0].text;
-const config = offline => `const OFFLINE_FILE=${offline};const ASSET_BYTES=${JSON.stringify(bytes)};const WORKERS=${JSON.stringify({python: src('worker-python.js'), cc: src('worker-cc.js'), run: src('worker-run.js')}).replace(/</g, '\\u003c')};`;
-const js = {'editor.js': editor, 'problems.js': src('problems.js'), 'runner.js': src('runner.js'), 'app.js': src('app.js')};
+const config = offline => `const OFFLINE_FILE=${offline};globalThis.SUPABASE=${JSON.stringify({url: supa.supabaseUrl, key: supa.supabaseKey})};const ASSET_BYTES=${JSON.stringify(bytes)};const WORKERS=${JSON.stringify({python: src('worker-python.js'), cc: src('worker-cc.js'), run: src('worker-run.js')}).replace(/</g, '\\u003c')};`;
+const supa = JSON.parse(src('config.json'));
+const db = buildSync({entryPoints: ['src/db.js'], bundle: true, minify: true, write: false, format: 'iife'}).outputFiles[0].text;
+const js = {'editor.js': editor, 'db.js': db, 'teacher.js': src('teacher.js'), 'problems.js': src('problems.js'), 'runner.js': src('runner.js'), 'app.js': src('app.js')};
 const page = (head, scripts) => src('index.html').replace('<!--HEAD-->', () => head).replace('<!--SCRIPTS-->', () => scripts);
 const safe = s => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 

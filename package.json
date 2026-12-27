@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs file && node test.mjs web && node test.mjs py"
+    "test": "node tests/browser.mjs file && node tests/browser.mjs web && node tests/browser.mjs py"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +24,7 @@
     "playwright-core": "^1.66.1"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "@yowasp/clang": "22.0.0-git20695-13",
     "pyodide": "314.0.8"
   },
